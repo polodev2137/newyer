@@ -124,7 +124,7 @@ export default function ReservationForm({
                             <div className="grid gap-1 sm:grid-cols-2">
                               {list.map((m) => (
                                 <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm">
-                                  <span className={m.active ? "" : "text-muted-foreground"}>{m.name}</span>
+                                  <span className={m.active ? "" : "text-muted-foreground"}>{m.name}{m.set_id !== s.id && <span className="ml-1 text-xs text-muted-foreground">· {sets.find((x) => x.id === m.set_id)?.name}</span>}</span>
                                   <span className="flex items-center gap-1">
                                     <Button type="button" variant="outline" size="icon-xs" disabled={!cur[m.id]} onClick={() => bump(key, m.id, -1)}>−</Button>
                                     <span className="w-5 text-center tabular-nums">{cur[m.id] ?? 0}</span>

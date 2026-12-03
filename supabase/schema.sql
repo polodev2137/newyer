@@ -7,6 +7,7 @@ create table if not exists menu_sets (
   serves int not null default 1 check (serves > 0),   -- ile osób obejmuje 1 sztuka zestawu
   options text[] not null default '{}',               -- (stare, nieużywane)
   courses text[] not null default '{starter,soup,main,dessert}', -- które dania wchodzą w zestaw
+  menu_pull jsonb not null default '{}',             -- dania pobierane z innych zestawów: {"soup":[id,...]}
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -16,6 +17,7 @@ create table if not exists menu_items (
   course text not null check (course in ('starter','soup','main','dessert','sharing')),
   name text not null,
   active boolean not null default true,
+  set_id uuid references menu_sets(id) on delete cascade, -- zestaw, do którego należy pozycja
   created_at timestamptz not null default now()
 );
 

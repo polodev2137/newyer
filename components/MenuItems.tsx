@@ -4,45 +4,29 @@ import { EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { deleteMenuItem, saveMenuItem, toggleMenuItem } from "@/lib/actions";
-import { COURSES } from "@/lib/menu";
+import { deleteMenuItem, saveMenuItem, saveMenuPull, toggleMenuItem } from "@/lib/actions";
+import { COURSES, setCourses } from "@/lib/menu";
 import { cn } from "@/lib/utils";
 import type { Course, MenuItem, MenuSet } from "@/lib/types";
 
-export default function MenuItems({ menu, sets }: { menu: MenuItem[]; sets: MenuSet[] }) {
-  const [owner, setOwner] = useState<string | null>(null);
-  const mine = menu.filter((m) => m.set_id === owner);
-  const current = sets.find((s) => s.id === owner);
-  const inherits = owner ? sets.filter((s) => (s.menu_from ?? []).includes(owner)).map((s) => s.name) : [];
+/** Dania jednego zestawu: własne pozycje + (opcjonalnie) pozycje pobierane z innych zestawów. */
+export default function SetMenu({ set, sets, menu }: { set: MenuSet; sets: MenuSet[]; menu: MenuItem[] }) {
+  const courses = COURSES.filter((c) => setCourses(set).includes(c.key));
+  // pobierać dania mogą zestawy do dzielenia, i to z zestawów jednoosobowych
+  const others = set.serves > 1 ? sets.filter((s) => s.serves === 1) : [];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Karta dań</CardTitle>
-        <CardDescription>Pozycje, spośród których wybierasz w rezerwacji (np. zupy i desery wspólne dla zestawów 1, 2 i sharing). Wybrane pozycje można ukryć; usunąć tylko nieużywane.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-1.5">
-          {[{ id: null as string | null, name: "Wspólne" }, ...sets].map((s) => (
-            <button key={s.id ?? "all"} type="button" onClick={() => setOwner(s.id)}
-              className={cn("rounded-full border px-3 py-1 text-sm transition-colors", owner === s.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
-              {s.name}<span className="ml-1 opacity-60">{menu.filter((m) => m.set_id === s.id).length}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {owner === null ? "Pozycje wspólne są dostępne we wszystkich zestawach." : `Pozycje zestawu „${current?.name}” – dostępne w tym zestawie${inherits.length ? ` i w: ${inherits.join(", ")}` : ""}.`}
-        </p>
-        <div className="grid gap-6 md:grid-cols-2">
-          {COURSES.map((c) => <Column key={c.key + owner} course={c.key} title={c.plural} owner={owner} items={mine.filter((m) => m.course === c.key)} />)}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="mt-3 grid gap-4 border-t pt-3 md:grid-cols-2">
+      {courses.map((c) => (
+        <Course key={c.key} set={set} course={c.key} title={c.plural} others={others}
+          items={menu.filter((m) => m.set_id === set.id && m.course === c.key)}
+          pulled={(set.menu_pull?.[c.key] ?? []).flatMap((id) => menu.filter((m) => m.set_id === id && m.course === c.key).map((m) => ({ ...m, from: sets.find((s) => s.id === id)?.name ?? "" })))} />
+      ))}
+    </div>
   );
 }
 
-function Column({ course, title, owner, items }: { course: Course; title: string; owner: string | null; items: MenuItem[] }) {
+function Course({ set, course, title, others, items, pulled }: { set: MenuSet; course: Course; title: string; others: MenuSet[]; items: MenuItem[]; pulled: (MenuItem & { from: string })[] }) {
   const [name, setName] = useState("");
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<{ error?: string } | void>, ok?: string) =>
@@ -51,10 +35,30 @@ function Column({ course, title, owner, items }: { course: Course; title: string
       if (r && "error" in r && r.error) toast.error(r.error);
       else if (ok) toast.success(ok);
     });
+  const cur = set.menu_pull?.[course] ?? [];
+  const toggleFrom = (id: string) => run(() => saveMenuPull(set.id, course, cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-medium">{title}</h3>
+
+      {others.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>Pobierz z:</span>
+          {others.map((o) => (
+            <label key={o.id} className="flex items-center gap-1">
+              <input type="checkbox" checked={cur.includes(o.id)} disabled={pending} onChange={() => toggleFrom(o.id)} className="size-3.5 accent-primary" />
+              {o.name}
+            </label>
+          ))}
+        </div>
+      )}
+      {pulled.length > 0 && (
+        <ul className="space-y-0.5 text-sm text-muted-foreground">
+          {pulled.map((m) => <li key={m.id} className={cn(!m.active && "line-through")}>{m.name} <span className="text-xs">· z: {m.from}</span></li>)}
+        </ul>
+      )}
+
       <ul className="space-y-1">
         {items.map((m) => (
           <li key={m.id} className={cn("flex items-center gap-1", !m.active && "opacity-50")}>
@@ -67,9 +71,9 @@ function Column({ course, title, owner, items }: { course: Course; title: string
             </Button>
           </li>
         ))}
-        {items.length === 0 && <li className="text-sm text-muted-foreground">Brak pozycji.</li>}
+        {items.length === 0 && pulled.length === 0 && <li className="text-sm text-muted-foreground">Brak pozycji.</li>}
       </ul>
-      <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await saveMenuItem(null, course, name, owner); if (!r.error) setName(""); return r; }); }}>
+      <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await saveMenuItem(null, course, name, set.id); if (!r.error) setName(""); return r; }); }}>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nowa pozycja…" className="h-8" />
         <Button size="sm" disabled={pending || !name.trim()}><PlusIcon /> Dodaj</Button>
       </form>

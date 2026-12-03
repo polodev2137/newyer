@@ -228,8 +228,7 @@ export async function saveSet(id: string | null, _: FormState, fd: FormData): Pr
   if (!Number.isFinite(price) || price < 0) return { error: "Niepoprawna cena" };
   if (!Number.isInteger(serves) || serves < 1) return { error: "„Dla ilu osób” musi być liczbą od 1" };
   const sb = await createClient();
-  const menu_from = fd.getAll("menu_from").map(String).filter((x) => x !== id);
-  const row = { name, price, serves, courses, menu_from };
+  const row = { name, price, serves, courses };
   const { error } = id ? await sb.from("menu_sets").update(row).eq("id", id) : await sb.from("menu_sets").insert(row);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
@@ -261,6 +260,18 @@ export async function toggleMenuItem(id: string, active: boolean) {
   const { error } = await sb.from("menu_items").update({ active }).eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+}
+
+/** Zestaw bierze dane danie (np. zupę) z pozycji innych zestawów */
+export async function saveMenuPull(setId: string, course: string, from: string[]) {
+  const sb = await createClient();
+  const { data, error: e0 } = await sb.from("menu_sets").select("menu_pull").eq("id", setId).single();
+  if (e0) return { error: e0.message };
+  const pull = { ...((data?.menu_pull as Record<string, string[]>) ?? {}), [course]: from.filter((x) => x !== setId) };
+  const { error } = await sb.from("menu_sets").update({ menu_pull: pull }).eq("id", setId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true as const };
 }
 
 /** Usuwa pozycję tylko, gdy żadna rezerwacja jej nie wybrała; inaczej trzeba ją ukryć. */

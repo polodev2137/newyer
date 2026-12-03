@@ -38,7 +38,11 @@ export function kitchenTotals(reservations: Reservation[], sets: MenuSet[], item
         const e = out.get(c) ?? { counts: new Map(), need: 0, picked: 0 };
         e.need += needFor(s, c, q.qty);
         for (const [id, n] of Object.entries(q.picks?.[c] ?? {})) {
-          if (n > 0) { e.counts.set(id, (e.counts.get(id) ?? 0) + n); e.picked += n; }
+          if (n <= 0) continue;
+          // ta sama nazwa w kilku zestawach = jedna pozycja dla kuchni
+          const key = (items.find((i) => i.id === id)?.name ?? "?").trim().toLowerCase();
+          e.counts.set(key, (e.counts.get(key) ?? 0) + n);
+          e.picked += n;
         }
         out.set(c, e);
       }
@@ -47,11 +51,12 @@ export function kitchenTotals(reservations: Reservation[], sets: MenuSet[], item
   return COURSES.flatMap((c) => {
     const e = out.get(c.key);
     if (!e) return [];
-    const rows = [...e.counts.entries()].map(([id, n]) => ({ id, name: items.find((i) => i.id === id)?.name ?? "?", n })).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+    const label = (key: string) => items.find((i) => i.name.trim().toLowerCase() === key)?.name ?? key;
+    const rows = [...e.counts.entries()].map(([id, n]) => ({ id, name: label(id), n })).sort((a, b) => a.name.localeCompare(b.name, "pl"));
     return [{ ...c, rows, need: e.need, picked: e.picked }];
   });
 }
 
-/** Pozycje dostępne w zestawie dla danego dania: wspólne + własne + z zestawów wskazanych w „menu_from” */
+/** Pozycje dostępne w zestawie dla danego dania: własne + z zestawów wskazanych w „menu_pull” dla tego dania */
 export const itemsFor = (s: MenuSet, course: Course, menu: MenuItem[]) =>
-  menu.filter((m) => m.course === course && (m.set_id === null || m.set_id === s.id || (s.menu_from ?? []).includes(m.set_id)));
+  menu.filter((m) => m.course === course && (m.set_id === s.id || (s.menu_pull?.[course] ?? []).includes(m.set_id)));
