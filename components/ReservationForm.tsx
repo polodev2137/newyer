@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteReservation, saveReservation } from "@/lib/actions";
 import { TIME_SLOTS } from "@/lib/config";
-import { COURSES, itemsFor, needFor, pickedTotal, setCourses } from "@/lib/menu";
+import SetPicks from "@/components/SetPicks";
 import { pln } from "@/lib/util";
 import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "@/lib/types";
 
@@ -38,19 +38,6 @@ export default function ReservationForm({
   const qtyOf = (id: string) => reservation?.sets.find((s) => s.set_id === id)?.qty ?? 0;
   const [party, setParty] = useState(reservation?.party_size ?? 2);
   const [qtys, setQtys] = useState<Record<string, number>>(() => Object.fromEntries(sets.map((s) => [s.id, qtyOf(s.id)])));
-  // wybrane dania: "<setId>|<danie>" -> (id pozycji -> porcje)
-  const [picks, setPicks] = useState<Record<string, Record<string, number>>>(() => {
-    const o: Record<string, Record<string, number>> = {};
-    for (const q of reservation?.sets ?? []) for (const [c, p] of Object.entries(q.picks ?? {})) o[`${q.set_id}|${c}`] = { ...p };
-    return o;
-  });
-  const bump = (key: string, item: string, d: number) =>
-    setPicks((m) => {
-      const cur = { ...(m[key] ?? {}) };
-      const n = Math.max(0, (cur[item] ?? 0) + d);
-      if (n) cur[item] = n; else delete cur[item];
-      return { ...m, [key]: cur };
-    });
   const slots = reservation && !TIME_SLOTS.includes(reservation.time) ? [reservation.time, ...TIME_SLOTS] : TIME_SLOTS;
   const visibleSets = sets.filter((s) => s.active || qtyOf(s.id) > 0);
 
@@ -105,40 +92,7 @@ export default function ReservationForm({
                     <Input id={`set_${s.id}`} name={`set_${s.id}`} type="number" min={0} inputMode="numeric" value={q || ""} placeholder="0"
                       onChange={(e) => setQtys((m) => ({ ...m, [s.id]: Number(e.target.value) || 0 }))} className="w-20 text-center" />
                   </div>
-                  {q > 0 && (
-                    <div className="ml-3 space-y-3 border-l pl-3">
-                      {setCourses(s).map((course) => {
-                        const key = `${s.id}|${course}`;
-                        const label = COURSES.find((c) => c.key === course)!;
-                        const cur = picks[key] ?? {};
-                        const need = needFor(s, course, q);
-                        const got = pickedTotal(cur);
-                        const list = itemsFor(s, course, menu).filter((m) => m.active || cur[m.id]);
-                        return (
-                          <div key={course} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium">{label.label}</span>
-                              <span className={got > need ? "text-destructive" : got === need ? "text-success" : "text-muted-foreground"}>wybrano {got} / {need}</span>
-                            </div>
-                            {list.length === 0 && <p className="text-xs text-muted-foreground">Brak pozycji – dodaj je w zakładce Zestawy.</p>}
-                            <div className="grid gap-1 sm:grid-cols-2">
-                              {list.map((m) => (
-                                <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm">
-                                  <span className={m.active ? "" : "text-muted-foreground"}>{m.name}{m.set_id !== s.id && <span className="ml-1 text-xs text-muted-foreground">· {sets.find((x) => x.id === m.set_id)?.name}</span>}</span>
-                                  <span className="flex items-center gap-1">
-                                    <Button type="button" variant="outline" size="icon-xs" disabled={!cur[m.id]} onClick={() => bump(key, m.id, -1)}>−</Button>
-                                    <span className="w-5 text-center tabular-nums">{cur[m.id] ?? 0}</span>
-                                    <Button type="button" variant="outline" size="icon-xs" disabled={got >= need} onClick={() => bump(key, m.id, 1)}>+</Button>
-                                  </span>
-                                  {cur[m.id] ? <input type="hidden" name={`pick_${s.id}|${course}|${m.id}`} value={cur[m.id]} /> : null}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <SetPicks set={s} qty={q} menu={menu} sets={sets} initial={reservation?.sets.find((x) => x.set_id === s.id)?.picks} />
                 </div>
               );
             })}

@@ -181,7 +181,7 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
       </Card>
 
       <Sheet open={open !== null} onOpenChange={(v) => !v && close()}>
-        <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+        <SheetContent className="w-full gap-0 p-0 sm:max-w-xl">
           <SheetHeader>
             <SheetTitle>{open === "new" ? "Nowa rezerwacja" : "Edycja rezerwacji"}</SheetTitle>
             <SheetDescription className="sr-only">Formularz rezerwacji</SheetDescription>
