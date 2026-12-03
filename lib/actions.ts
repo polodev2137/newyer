@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import type { Room, TableRow } from "@/lib/types";
+import { generateLayout, generateReservations } from "@/lib/demo";
+import type { MenuSet, Room, TableRow } from "@/lib/types";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -63,10 +64,27 @@ export async function saveReservation(id: string | null, _: FormState, fd: FormD
     return { error: "Podaj kwotę zadatku" };
   }
 
-  const sets = [...fd.keys()]
-    .filter((k) => k.startsWith("set_"))
-    .map((k) => ({ set_id: k.slice(4), qty: Number(fd.get(k)) }))
-    .filter((s) => Number.isInteger(s.qty) && s.qty > 0);
+  // wybory wariantów zestawu (np. Zupa / Deser): pola choice_<setId>|<opcja>
+  const choiceFor = (setId: string, qty: number) => {
+    const out: Record<string, number> = {};
+    for (const k of fd.keys()) {
+      if (!k.startsWith(`choice_${setId}|`)) continue;
+      const n = Number(fd.get(k));
+      if (Number.isInteger(n) && n > 0) out[k.slice(`choice_${setId}|`.length)] = n;
+    }
+    const total = Object.values(out).reduce((a, b) => a + b, 0);
+    return { out, over: total > qty };
+  };
+  const sets: { set_id: string; qty: number; choices?: Record<string, number> }[] = [];
+  for (const k of fd.keys()) {
+    if (!k.startsWith("set_")) continue;
+    const qty = Number(fd.get(k));
+    if (!Number.isInteger(qty) || qty <= 0) continue;
+    const set_id = k.slice(4);
+    const { out, over } = choiceFor(set_id, qty);
+    if (over) return { error: "Liczba wybranych wariantów (zupa/deser) jest większa niż liczba zestawów." };
+    sets.push(Object.keys(out).length ? { set_id, qty, choices: out } : { set_id, qty });
+  }
   const table_ids = fd.getAll("tables").map(String);
 
   const sb = await createClient();
@@ -153,6 +171,9 @@ export async function saveLayout(rooms: Room[], items: TableRow[]): Promise<Form
     h: Math.max(20, Math.round(t.h)),
     shape: t.shape === "round" ? "round" : "rect",
     blocked: t.kind === "table" && !!t.blocked,
+    group_name: t.group_name?.trim() || null,
+    group_seats: t.group_seats && t.group_seats > 0 ? Math.round(t.group_seats) : null,
+    group_sig: t.group_sig || null,
   }));
 
   const [{ data: exRooms, error: e1 }, { data: exItems, error: e2 }] = await Promise.all([
@@ -194,10 +215,14 @@ export async function saveLayout(rooms: Room[], items: TableRow[]): Promise<Form
 export async function saveSet(id: string | null, _: FormState, fd: FormData): Promise<FormState> {
   const name = String(fd.get("name") ?? "").trim();
   const price = Number(String(fd.get("price") ?? "").replace(",", "."));
+  const serves = Number(fd.get("serves") || 1);
+  const options = String(fd.get("options") ?? "").split(",").map((o) => o.trim()).filter(Boolean);
   if (!name) return { error: "Podaj nazwę zestawu" };
   if (!Number.isFinite(price) || price < 0) return { error: "Niepoprawna cena" };
+  if (!Number.isInteger(serves) || serves < 1) return { error: "„Dla ilu osób” musi być liczbą od 1" };
   const sb = await createClient();
-  const { error } = id ? await sb.from("menu_sets").update({ name, price }).eq("id", id) : await sb.from("menu_sets").insert({ name, price });
+  const row = { name, price, serves, options };
+  const { error } = id ? await sb.from("menu_sets").update(row).eq("id", id) : await sb.from("menu_sets").insert(row);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
@@ -208,4 +233,47 @@ export async function toggleSet(id: string, active: boolean) {
   const { error } = await sb.from("menu_sets").update({ active }).eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+}
+
+/* ---------- dane demo ---------- */
+
+async function clearDemoRows(sb: Awaited<ReturnType<typeof createClient>>) {
+  const r1 = await sb.from("reservations").delete().eq("demo", true);
+  if (r1.error) return r1.error.message;
+  const r2 = await sb.from("rooms").delete().eq("demo", true); // stoliki znikają razem z salą
+  return r2.error?.message;
+}
+
+export async function clearDemo(): Promise<FormState> {
+  const sb = await createClient();
+  const err = await clearDemoRows(sb);
+  if (err) return { error: err };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Wstawia losowy układ 2 sal i ~70 gości dopasowanych do stolików i zestawów. Własne dane zostają nietknięte. */
+export async function seedDemo(): Promise<FormState> {
+  const sb = await createClient();
+  const clearErr = await clearDemoRows(sb);
+  if (clearErr) return { error: clearErr };
+
+  const [{ data: sets, error: e1 }, { count, error: e2 }] = await Promise.all([
+    sb.from("menu_sets").select("*").eq("active", true),
+    sb.from("rooms").select("*", { count: "exact", head: true }),
+  ]);
+  if (e1 || e2) return { error: (e1 ?? e2)!.message };
+
+  const { rooms, items } = generateLayout(count ?? 0);
+  const reservations = generateReservations(items, (sets ?? []) as MenuSet[], 70);
+
+  const a = await sb.from("rooms").insert(rooms);
+  if (a.error) return { error: a.error.message };
+  const b = await sb.from("tables").insert(items);
+  if (b.error) return { error: b.error.message };
+  const c = await sb.from("reservations").insert(reservations);
+  if (c.error) return { error: c.error.message };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

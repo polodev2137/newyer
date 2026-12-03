@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, PlusIcon, PrinterIcon, SearchIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import ReservationForm from "@/components/ReservationForm";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { setStatus } from "@/lib/actions";
@@ -46,6 +47,8 @@ export default function ReservationsView({ reservations, sets, tables, rooms }: 
   }, []);
 
   const setName = useMemo(() => new Map(sets.map((s) => [s.id, s.name])), [sets]);
+  const servesOf = useMemo(() => new Map(sets.map((s) => [s.id, s.serves])), [sets]);
+  const coverage = (r: Reservation) => r.sets.reduce((n, s) => n + s.qty * (servesOf.get(s.set_id) ?? 1), 0);
   const tableLabel = useMemo(() => new Map(tables.map((t) => [t.id, t.label])), [tables]);
 
   const active = reservations.filter((r) => r.status !== "cancelled");
@@ -97,7 +100,20 @@ export default function ReservationsView({ reservations, sets, tables, rooms }: 
           <option value="">Każda godzina</option>
           {TIME_SLOTS.map((t) => <option key={t}>{t}</option>)}
         </NativeSelect>
-        <Button className="ml-auto" onClick={() => setOpen("new")}><PlusIcon /> Nowa</Button>
+        <div className="ml-auto flex gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline"><PrinterIcon /> <span className="hidden sm:inline">Druk / eksport</span></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild><a href="/print?part=list">Drukuj listę (A4)</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href="/print?part=map">Drukuj mapę sali (A4)</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href="/print?part=all">Lista + mapa</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href="/export" download>Pobierz CSV (Excel)</a></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => setOpen("new")}><PlusIcon /> Nowa</Button>
+        </div>
       </div>
 
       <div className="flex gap-1 overflow-x-auto">
@@ -135,8 +151,15 @@ export default function ReservationsView({ reservations, sets, tables, rooms }: 
                   <div className="text-xs text-muted-foreground">{r.phone}</div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{r.party_size}</TableCell>
-                <TableCell className="hidden max-w-56 truncate text-muted-foreground md:table-cell">
-                  {r.sets.map((s) => `${s.qty}× ${setName.get(s.set_id) ?? "?"}`).join(", ") || "—"}
+                <TableCell className="hidden max-w-64 text-muted-foreground md:table-cell">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate">{r.sets.map((s) => `${s.qty}× ${setName.get(s.set_id) ?? "?"}`).join(", ") || "—"}</span>
+                    {r.status !== "cancelled" && r.sets.length > 0 && coverage(r) !== r.party_size && (
+                      <span title={`Zestawy obejmują ${coverage(r)} z ${r.party_size} osób`} className="shrink-0 text-amber-600 dark:text-amber-400">
+                        <AlertTriangleIcon className="size-3.5" />
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell className="hidden tabular-nums sm:table-cell">{r.deposit ? pln(r.deposit_amount ?? 0) : <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell className="hidden sm:table-cell">{r.table_ids.map((t) => tableLabel.get(t) ?? "?").join(", ") || <span className="text-muted-foreground">—</span>}</TableCell>

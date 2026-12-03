@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveLayout } from "@/lib/actions";
-import { PRESETS, type Preset, clampToRoom, computeGroups, freeSpot, magnet, overlaps, snap } from "@/lib/layout";
+import { PRESETS, type Group, type Preset, clampToRoom, computeGroups, freeSpot, magnet, overlaps, snap } from "@/lib/layout";
 import type { Room, TableRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,9 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
   }, [dirty]);
 
   const patch = (id: string, p: Partial<TableRow>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  /** nazwa/miejsca połączonego stołu zapisujemy na wszystkich jego składowych razem z podpisem składu */
+  const patchGroup = (g: Group, p: Partial<TableRow>) =>
+    setItems((xs) => xs.map((x) => (g.ids.includes(x.id) ? { ...x, group_sig: g.sig, ...p } : x)));
 
   function add(p: Preset) {
     if (!room) return;
@@ -299,10 +302,12 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
               {[...new Map([...groups.values()].filter((g) => g.ids.length > 1 && roomItems.some((i) => i.id === g.ids[0])).map((g) => [g.id, g])).values()].map((g) => {
                 const parts = roomItems.filter((i) => g.ids.includes(i.id));
                 const x = Math.min(...parts.map((p) => p.x)), y = Math.min(...parts.map((p) => p.y));
+                const text = `${g.custom ? g.name + " · " : ""}${g.seats} os.`;
+                const width = Math.max(58, text.length * 7.2 + 20);
                 return (
                   <g key={g.id} pointerEvents="none">
-                    <rect x={x} y={y - 22} width={58} height={20} rx={10} className="fill-sky-600 dark:fill-sky-500" />
-                    <text x={x + 29} y={y - 12} textAnchor="middle" dominantBaseline="middle" fontSize={12} className="fill-white font-semibold">{g.seats} os.</text>
+                    <rect x={x} y={y - 22} width={width} height={20} rx={10} className="fill-sky-600 dark:fill-sky-500" />
+                    <text x={x + width / 2} y={y - 12} textAnchor="middle" dominantBaseline="middle" fontSize={12} className="fill-white font-semibold">{text}</text>
                   </g>
                 );
               })}
@@ -334,9 +339,25 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
                 </div>
               )}
               {selGroup && selGroup.ids.length > 1 && (
-                <p className="rounded-md bg-sky-500/10 px-3 py-2 text-sm text-sky-700 dark:text-sky-300">
-                  Połączony stół: <b>{selGroup.seats} os.</b> ({selGroup.labels.join(" + ")})
-                </p>
+                <div className="space-y-2 rounded-md border border-sky-500/30 bg-sky-500/10 p-3">
+                  <div className="text-xs font-medium uppercase tracking-wide text-sky-700 dark:text-sky-300">
+                    Połączony stół · {selGroup.labels.join(" + ")}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label>Nazwa</Label>
+                      <Input value={selGroup.custom ? selGroup.name : ""} placeholder={selGroup.labels.join(" + ")}
+                        onChange={(e) => patchGroup(selGroup, { group_name: e.target.value })} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Miejsca</Label>
+                      <Input type="number" min={1} inputMode="numeric" value={selGroup.custom || sel.group_seats ? selGroup.seats : ""}
+                        placeholder={String(selGroup.ids.reduce((n, id) => n + (items.find((i) => i.id === id)?.seats ?? 0), 0))}
+                        onChange={(e) => patchGroup(selGroup, { group_seats: e.target.value === "" ? null : Number(e.target.value) })} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Po zmianie składu połączenia nazwa wraca do domyślnej.</p>
+                </div>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={rotate}><RotateCwIcon /> Obróć</Button>

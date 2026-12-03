@@ -1,8 +1,17 @@
 export type Status = "pending" | "confirmed" | "cancelled";
 
-export type MenuSet = { id: string; name: string; price: number; active: boolean };
+export type MenuSet = {
+  id: string;
+  name: string;
+  price: number;
+  /** ile osób obejmuje 1 sztuka (sharing plate = 2 lub 4) */
+  serves: number;
+  /** warianty do wyboru, np. Zupa / Deser / Zupa + deser */
+  options: string[];
+  active: boolean;
+};
 
-export type Room = { id: string; name: string; sort: number; w: number; h: number };
+export type Room = { id: string; name: string; sort: number; w: number; h: number; demo?: boolean };
 
 /** Element sali: stolik (rezerwowalny) albo dekoracja (bar, scena, ściana…). */
 export type TableRow = {
@@ -17,9 +26,13 @@ export type TableRow = {
   h: number;
   shape: "rect" | "round";
   blocked: boolean;
+  /** nazwa i liczba miejsc połączonego stołu (ważne tylko, gdy group_sig zgadza się ze składem grupy) */
+  group_name?: string | null;
+  group_seats?: number | null;
+  group_sig?: string | null;
 };
 
-export type SetQty = { set_id: string; qty: number };
+export type SetQty = { set_id: string; qty: number; choices?: Record<string, number> };
 
 export type Reservation = {
   id: string;
@@ -34,5 +47,6 @@ export type Reservation = {
   notes: string | null;
   table_ids: string[];
   sets: SetQty[];
+  demo?: boolean;
   created_at: string;
 };

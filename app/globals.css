@@ -17,3 +17,26 @@
     @apply bg-background text-foreground; }
   html {
     @apply font-sans; } }
+/* Połączone stoły: po najechaniu (lub zaznaczeniu) składowe rozsuwają się płynnie (ease-in-out) */
+.tg .tm { transition: transform 0.35s ease-in-out; }
+.tg:hover .tm, .tg[data-open="true"] .tm { transform: translate(var(--tx), var(--ty)); }
+.tg .tm-label { opacity: 0; transition: opacity 0.35s ease-in-out; }
+.tg:hover .tm-label, .tg[data-open="true"] .tm-label { opacity: 1; }
+.tg .g-label { transition: opacity 0.35s ease-in-out; }
+.tg:hover .g-label, .tg[data-open="true"] .g-label { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .tg .tm, .tg .tm-label, .tg .g-label { transition: none; }
+}
+
+/* ---------- druk: lista (A4 pionowo) i mapy sal (A4 poziomo) ---------- */
+@page list { size: A4 portrait; margin: 10mm; }
+@page map { size: A4 landscape; margin: 8mm; }
+.sheet-list { page: list; }
+.sheet-map { page: map; }
+
+@media print {
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet { width: auto !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; }
+  .sheet-map { height: 190mm !important; break-before: page; }
+}

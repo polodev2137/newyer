@@ -33,6 +33,8 @@ export default function ReservationForm({
   const [deposit, setDeposit] = useState(reservation?.deposit ?? false);
   const [deleting, startDelete] = useTransition();
   const qtyOf = (id: string) => reservation?.sets.find((s) => s.set_id === id)?.qty ?? 0;
+  const [party, setParty] = useState(reservation?.party_size ?? 2);
+  const [qtys, setQtys] = useState<Record<string, number>>(() => Object.fromEntries(sets.map((s) => [s.id, qtyOf(s.id)])));
   const slots = reservation && !TIME_SLOTS.includes(reservation.time) ? [reservation.time, ...TIME_SLOTS] : TIME_SLOTS;
   const visibleSets = sets.filter((s) => s.active || qtyOf(s.id) > 0);
 
@@ -51,7 +53,7 @@ export default function ReservationForm({
             <Input name="guest_name" required defaultValue={reservation?.guest_name} autoComplete="off" />
           </Field>
           <Field label="Liczba osób">
-            <Input name="party_size" type="number" min={1} required inputMode="numeric" defaultValue={reservation?.party_size ?? 2} />
+            <Input name="party_size" type="number" min={1} required inputMode="numeric" value={party} onChange={(e) => setParty(Number(e.target.value))} />
           </Field>
           <Field label="Godzina">
             <NativeSelect name="time" required defaultValue={reservation?.time ?? "20:00"}>
@@ -75,15 +77,42 @@ export default function ReservationForm({
 
         <Section title="Zestawy">
           {visibleSets.length === 0 && <p className="text-sm text-muted-foreground">Brak zestawów – dodaj je w zakładce Zestawy.</p>}
-          <div className="space-y-2">
-            {visibleSets.map((s) => (
-              <div key={s.id} className="flex items-center justify-between gap-3">
-                <Label htmlFor={`set_${s.id}`} className="font-normal">
-                  {s.name} <span className="text-muted-foreground">· {pln(s.price)}{!s.active && " · ukryty"}</span>
-                </Label>
-                <Input id={`set_${s.id}`} name={`set_${s.id}`} type="number" min={0} inputMode="numeric" defaultValue={qtyOf(s.id)} className="w-20 text-center" />
-              </div>
-            ))}
+          <div className="space-y-3">
+            {visibleSets.map((s) => {
+              const q = qtys[s.id] ?? 0;
+              const prev = reservation?.sets.find((x) => x.set_id === s.id)?.choices ?? {};
+              return (
+                <div key={s.id} className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor={`set_${s.id}`} className="font-normal">
+                      {s.name} <span className="text-muted-foreground">· {pln(s.price)}{s.serves > 1 && ` · dla ${s.serves} os.`}{!s.active && " · ukryty"}</span>
+                    </Label>
+                    <Input id={`set_${s.id}`} name={`set_${s.id}`} type="number" min={0} inputMode="numeric" value={q || ""} placeholder="0"
+                      onChange={(e) => setQtys((m) => ({ ...m, [s.id]: Number(e.target.value) || 0 }))} className="w-20 text-center" />
+                  </div>
+                  {s.options.length > 0 && q > 0 && (
+                    <div className="ml-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-l pl-3">
+                      <span className="text-xs text-muted-foreground">Z {q} szt.:</span>
+                      {s.options.map((o) => (
+                        <label key={o} className="flex items-center gap-1.5 text-sm">
+                          <Input name={`choice_${s.id}|${o}`} type="number" min={0} max={q} inputMode="numeric" defaultValue={prev[o] ?? ""} placeholder="0" className="h-8 w-14 text-center" />
+                          {o}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {visibleSets.length > 0 && (() => {
+              const covered = visibleSets.reduce((n, s) => n + (qtys[s.id] ?? 0) * s.serves, 0);
+              const ok = covered === party;
+              return (
+                <p className={`text-sm ${covered === 0 ? "text-muted-foreground" : ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                  {covered === 0 ? "Nie wybrano zestawów." : ok ? `Zestawy pokrywają wszystkich gości (${party}).` : `Zestawy obejmują ${covered} z ${party} osób${covered > party ? " – za dużo" : " – brakuje " + (party - covered)}.`}
+                </p>
+              );
+            })()}
           </div>
         </Section>
 

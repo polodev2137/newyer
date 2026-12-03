@@ -22,9 +22,16 @@ export default async function Summary() {
   const setRows = sets
     .map((s) => {
       const qty = (list: typeof active) => list.reduce((n, r) => n + (r.sets.find((x) => x.set_id === s.id)?.qty ?? 0), 0);
-      return { ...s, all: qty(active), conf: qty(confirmed) };
+      const opts: Record<string, number> = {};
+      for (const r of active) for (const [o, n] of Object.entries(r.sets.find((x) => x.set_id === s.id)?.choices ?? {})) opts[o] = (opts[o] ?? 0) + n;
+      const all = qty(active);
+      const chosen = Object.values(opts).reduce((a, b) => a + b, 0);
+      return { ...s, all, conf: qty(confirmed), opts, unchosen: s.options.length ? all - chosen : 0 };
     })
     .filter((s) => s.all > 0 || s.active);
+  const servesOf = new Map(sets.map((s) => [s.id, s.serves]));
+  const mismatched = active.filter((r) => r.sets.length > 0 && r.sets.reduce((n, x) => n + x.qty * (servesOf.get(x.set_id) ?? 1), 0) !== r.party_size);
+  const noSets = active.filter((r) => r.sets.length === 0);
   const setsValue = setRows.reduce((n, s) => n + s.all * s.price, 0);
 
   const deposits = active.filter((r) => r.deposit);
@@ -46,6 +53,14 @@ export default async function Summary() {
         <Stat label="Wartość zestawów" value={pln(setsValue)} />
       </div>
 
+      {(mismatched.length > 0 || noSets.length > 0) && (
+        <Card className="gap-1 border-amber-500/40 bg-amber-500/5 px-4 py-3 text-sm">
+          <div className="font-medium text-amber-700 dark:text-amber-400">Do sprawdzenia</div>
+          {mismatched.length > 0 && <div>Zestawy nie pokrywają dokładnie gości: {mismatched.map((r) => r.guest_name).join(", ")}.</div>}
+          {noSets.length > 0 && <div>Bez wybranych zestawów: {noSets.map((r) => r.guest_name).join(", ")}.</div>}
+        </Card>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="text-base">Zestawy dla kuchni</CardTitle></CardHeader>
@@ -55,7 +70,15 @@ export default async function Summary() {
               <TableBody>
                 {setRows.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell>{s.name}</TableCell>
+                    <TableCell>
+                      {s.name}
+                      {s.options.length > 0 && s.all > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                          {Object.entries(s.opts).map(([o, n]) => `${o}: ${n}`).join(" · ") || "brak wyboru"}
+                          {s.unchosen > 0 && Object.keys(s.opts).length > 0 && ` · bez wyboru: ${s.unchosen}`}
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{s.all}</TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">{s.conf}</TableCell>
                   </TableRow>

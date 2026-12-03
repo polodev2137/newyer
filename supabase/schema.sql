@@ -4,6 +4,8 @@ create table if not exists menu_sets (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   price numeric(10,2) not null default 0,
+  serves int not null default 1 check (serves > 0),   -- ile osób obejmuje 1 sztuka zestawu
+  options text[] not null default '{}',               -- np. Zupa / Deser / Zupa + deser
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -13,7 +15,8 @@ create table if not exists rooms (
   name text not null,
   sort int not null default 0,
   w int not null default 1400,
-  h int not null default 900
+  h int not null default 900,
+  demo boolean not null default false
 );
 
 create table if not exists tables (
@@ -27,7 +30,10 @@ create table if not exists tables (
   w int not null default 80,
   h int not null default 80,
   shape text not null default 'rect' check (shape in ('rect','round')),
-  blocked boolean not null default false
+  blocked boolean not null default false,
+  group_name text,     -- nazwa połączonego stołu
+  group_seats int,     -- liczba miejsc połączonego stołu (nadpisanie sumy)
+  group_sig text       -- podpis składu grupy; nadpisanie ważne tylko gdy skład się zgadza
 );
 
 create table if not exists reservations (
@@ -42,7 +48,8 @@ create table if not exists reservations (
   email text,
   notes text,
   table_ids uuid[] not null default '{}',
-  sets jsonb not null default '[]',   -- [{ "set_id": "...", "qty": 2 }]
+  sets jsonb not null default '[]',   -- [{ "set_id": "...", "qty": 2, "choices": {"Zupa": 1} }]
+  demo boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -63,10 +70,11 @@ create policy "staff all" on tables for all to authenticated using (true) with c
 create policy "staff all" on reservations for all to authenticated using (true) with check (true);
 
 -- Przykładowe dane startowe (podmień w aplikacji na swoje)
-insert into menu_sets (name, price) values
-  ('Zestaw Standard', 350),
-  ('Zestaw Premium', 480),
-  ('Zestaw Dziecięcy', 150);
+insert into menu_sets (name, price, serves, options) values
+  ('Zestaw 1', 300, 1, '{}'),
+  ('Zestaw 2', 250, 1, '{}'),
+  ('Zestaw 3 – sharing plate (2 os.)', 290, 2, '{"Zupa","Deser","Zupa + deser"}'),
+  ('Zestaw 3 – sharing plate (4 os.)', 520, 4, '{"Zupa","Deser","Zupa + deser"}');
 
 insert into rooms (name) values ('Sala główna');
 

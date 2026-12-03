@@ -43,7 +43,21 @@ export function touching(a: Box, b: Box) {
   return (sideX && oy > 1) || (sideY && ox > 1);
 }
 
-export type Group = { id: string; ids: string[]; seats: number; labels: string[] };
+export type Group = {
+  id: string;
+  ids: string[];
+  /** liczba miejsc: nadpisanie ręczne albo suma stolików */
+  seats: number;
+  labels: string[];
+  /** nazwa własna albo np. „4 + 5” */
+  name: string;
+  /** czy nazwa/miejsca ustawione ręcznie */
+  custom: boolean;
+  /** podpis składu – po zmianie składu ręczne nadpisanie przestaje obowiązywać */
+  sig: string;
+};
+
+export const groupSig = (ids: string[]) => [...ids].sort().join(",");
 
 /** Stoliki w tej samej sali, które stykają się krawędziami, tworzą jeden większy stół. */
 export function computeGroups(items: TableRow[]) {
@@ -54,17 +68,34 @@ export function computeGroups(items: TableRow[]) {
     for (let j = i + 1; j < tables.length; j++)
       if (tables[i].room_id === tables[j].room_id && touching(tables[i], tables[j])) parent.set(find(tables[i].id), find(tables[j].id));
 
-  const groups = new Map<string, Group>();
+  const groups = new Map<string, { id: string; members: TableRow[] }>();
   for (const t of tables) {
     const root = find(t.id);
-    const g = groups.get(root) ?? { id: root, ids: [], seats: 0, labels: [] };
-    g.ids.push(t.id);
-    g.seats += t.seats;
-    g.labels.push(t.label);
+    const g = groups.get(root) ?? { id: root, members: [] };
+    g.members.push(t);
     groups.set(root, g);
   }
   const byTable = new Map<string, Group>();
-  for (const g of groups.values()) for (const id of g.ids) byTable.set(id, g);
+  for (const raw of groups.values()) {
+    const members = [...raw.members].sort((a, b) => a.label.localeCompare(b.label, "pl", { numeric: true }));
+    const ids = members.map((m) => m.id);
+    const sig = groupSig(ids);
+    const sum = members.reduce((n, m) => n + m.seats, 0);
+    const valid = members.length > 1 ? members.filter((m) => m.group_sig === sig) : [];
+    const nameFrom = valid.find((m) => m.group_name)?.group_name;
+    const seatsFrom = valid.find((m) => m.group_seats != null)?.group_seats;
+    const labels = members.map((m) => m.label);
+    const g: Group = {
+      id: raw.id,
+      ids,
+      labels,
+      sig,
+      seats: seatsFrom ?? sum,
+      name: nameFrom || labels.join(" + "),
+      custom: !!nameFrom || seatsFrom != null,
+    };
+    for (const id of ids) byTable.set(id, g);
+  }
   return byTable;
 }
 

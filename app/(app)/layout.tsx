@@ -8,8 +8,8 @@ import { EVENT_NAME } from "@/lib/config";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
-      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
+    <div className="min-h-screen pb-20 md:pb-0 print:pb-0">
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
           <span className="text-sm font-semibold tracking-tight">▲ {EVENT_NAME}</span>
           <TopNav />
@@ -21,7 +21,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 print:max-w-none print:p-0">{children}</main>
       <BottomNav />
       <AutoRefresh />
     </div>

@@ -7,10 +7,13 @@ export const dynamic = "force-dynamic";
 export default async function SetsPage() {
   const { sets } = await loadAll();
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Zestawy</h1>
-        <p className="text-sm text-muted-foreground">Ukryty zestaw znika z nowych rezerwacji, ale zostaje w już istniejących.</p>
+        <p className="text-sm text-muted-foreground">
+          Ukryty zestaw znika z nowych rezerwacji, ale zostaje w już istniejących. „Dla ilu osób” to liczba gości objętych jedną sztuką
+          (zestaw 1 i 2 = 1, sharing plate = 2 lub 4) – dzięki temu aplikacja sprawdza, czy zestawy pokrywają wszystkich gości.
+        </p>
       </div>
       <Card>
         <CardContent className="space-y-3">
@@ -19,7 +22,7 @@ export default async function SetsPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle className="text-base">Nowy zestaw</CardTitle><CardDescription>Nazwa i cena za osobę/zestaw.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="text-base">Nowy zestaw</CardTitle><CardDescription>Cena dotyczy jednej sztuki zestawu.</CardDescription></CardHeader>
         <CardContent><SetRow /></CardContent>
       </Card>
     </div>
