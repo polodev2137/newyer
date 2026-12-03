@@ -19,6 +19,7 @@ export type Preset = {
 export const PRESETS: Preset[] = [
   { key: "sq2", name: "Stolik 2 os.", kind: "table", seats: 2, w: 80, h: 80, hint: "kwadrat" },
   { key: "rc4", name: "Stolik 4 os.", kind: "table", seats: 4, w: 160, h: 80, hint: "prostokąt (3–4 osoby)" },
+  { key: "rc5", name: "Stolik 5 os.", kind: "table", seats: 5, w: 160, h: 80, hint: "4 os. + krzesło na krótkim boku" },
   { key: "bar", name: "Bar", kind: "decor", seats: 0, w: 240, h: 60, label: "Bar", hint: "dekoracja" },
   { key: "stage", name: "Scena", kind: "decor", seats: 0, w: 300, h: 140, label: "Scena", hint: "dekoracja" },
   { key: "door", name: "Wejście", kind: "decor", seats: 0, w: 100, h: 20, label: "Wejście", hint: "dekoracja" },
