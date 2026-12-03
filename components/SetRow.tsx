@@ -10,7 +10,7 @@ import { COURSES, setCourses } from "@/lib/menu";
 import { cn } from "@/lib/utils";
 import type { MenuSet } from "@/lib/types";
 
-export default function SetRow({ set }: { set?: MenuSet }) {
+export default function SetRow({ set, others = [] }: { set?: MenuSet; others?: MenuSet[] }) {
   const [state, action, pending] = useActionState(saveSet.bind(null, set?.id ?? null), undefined);
   useEffect(() => {
     if (state?.ok) toast.success(set ? "Zapisano zestaw" : "Dodano zestaw");
@@ -42,6 +42,19 @@ export default function SetRow({ set }: { set?: MenuSet }) {
           ))}
         </div>
       </div>
+      {others.length > 0 && (
+        <div className="space-y-1 sm:col-span-full">
+          <Label className="text-xs text-muted-foreground">Korzysta też z dań zestawów (np. sharing plate – zupy i desery z zestawów 1 i 2)</Label>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {others.filter((o) => o.id !== set?.id).map((o) => (
+              <label key={o.id} className="flex items-center gap-1.5 text-sm">
+                <input type="checkbox" name="menu_from" value={o.id} defaultChecked={set?.menu_from?.includes(o.id)} className="size-4 accent-primary" />
+                {o.name}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex gap-2">
         <Button disabled={pending}>{set ? "Zapisz" : "Dodaj"}</Button>
         {set && (

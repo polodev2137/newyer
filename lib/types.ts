@@ -2,7 +2,8 @@ export type Status = "pending" | "confirmed" | "cancelled";
 
 export type Course = "starter" | "soup" | "main" | "dessert" | "sharing";
 
-export type MenuItem = { id: string; course: Course; name: string; active: boolean };
+/** set_id: zestaw-właściciel pozycji; null = wspólna dla wszystkich zestawów */
+export type MenuItem = { id: string; course: Course; name: string; active: boolean; set_id: string | null };
 
 export type MenuSet = {
   id: string;
@@ -14,6 +15,8 @@ export type MenuSet = {
   options: string[];
   /** które dania wchodzą w zestaw (kolejność wg COURSES) */
   courses: Course[];
+  /** zestawy, z których dań korzysta też ten zestaw (np. sharing plate bierze zupy i desery z zestawów 1 i 2) */
+  menu_from: string[];
   active: boolean;
 };
 

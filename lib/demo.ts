@@ -1,6 +1,6 @@
 import { TIME_SLOTS } from "./config";
 import { computeGroups, groupSig } from "./layout";
-import { needFor, setCourses } from "./menu";
+import { itemsFor, needFor, setCourses } from "./menu";
 import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "./types";
 
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
@@ -115,7 +115,7 @@ function setsFor(party: number, sets: MenuSet[], menu: MenuItem[]): Reservation[
   return [...counts.entries()].map(([set_id, { s, qty }]) => {
     const picks: Record<string, Record<string, number>> = {};
     for (const c of setCourses(s)) {
-      const opts = menu.filter((m) => m.course === c && m.active);
+      const opts = itemsFor(s, c, menu).filter((m) => m.active);
       if (!opts.length) continue;
       const n = needFor(s, c, qty);
       const p: Record<string, number> = {};

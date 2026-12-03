@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteReservation, saveReservation } from "@/lib/actions";
 import { TIME_SLOTS } from "@/lib/config";
-import { COURSES, needFor, pickedTotal, setCourses } from "@/lib/menu";
+import { COURSES, itemsFor, needFor, pickedTotal, setCourses } from "@/lib/menu";
 import { pln } from "@/lib/util";
 import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "@/lib/types";
 
@@ -113,7 +113,7 @@ export default function ReservationForm({
                         const cur = picks[key] ?? {};
                         const need = needFor(s, course, q);
                         const got = pickedTotal(cur);
-                        const list = menu.filter((m) => m.course === course && (m.active || cur[m.id]));
+                        const list = itemsFor(s, course, menu).filter((m) => m.active || cur[m.id]);
                         return (
                           <div key={course} className="space-y-1.5">
                             <div className="flex items-center justify-between text-xs">

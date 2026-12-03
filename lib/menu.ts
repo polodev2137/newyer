@@ -51,3 +51,7 @@ export function kitchenTotals(reservations: Reservation[], sets: MenuSet[], item
     return [{ ...c, rows, need: e.need, picked: e.picked }];
   });
 }
+
+/** Pozycje dostępne w zestawie dla danego dania: wspólne + własne + z zestawów wskazanych w „menu_from” */
+export const itemsFor = (s: MenuSet, course: Course, menu: MenuItem[]) =>
+  menu.filter((m) => m.course === course && (m.set_id === null || m.set_id === s.id || (s.menu_from ?? []).includes(m.set_id)));

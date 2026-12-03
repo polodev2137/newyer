@@ -228,7 +228,8 @@ export async function saveSet(id: string | null, _: FormState, fd: FormData): Pr
   if (!Number.isFinite(price) || price < 0) return { error: "Niepoprawna cena" };
   if (!Number.isInteger(serves) || serves < 1) return { error: "„Dla ilu osób” musi być liczbą od 1" };
   const sb = await createClient();
-  const row = { name, price, serves, courses };
+  const menu_from = fd.getAll("menu_from").map(String).filter((x) => x !== id);
+  const row = { name, price, serves, courses, menu_from };
   const { error } = id ? await sb.from("menu_sets").update(row).eq("id", id) : await sb.from("menu_sets").insert(row);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
@@ -244,12 +245,12 @@ export async function toggleSet(id: string, active: boolean) {
 
 /* ---------- karta dań (zupy, desery, …) ---------- */
 
-export async function saveMenuItem(id: string | null, course: string, name: string) {
+export async function saveMenuItem(id: string | null, course: string, name: string, setId: string | null = null) {
   const n = name.trim();
   if (!n) return { error: "Podaj nazwę" };
   if (!["starter", "soup", "main", "sharing", "dessert"].includes(course)) return { error: "Nieznane danie" };
   const sb = await createClient();
-  const { error } = id ? await sb.from("menu_items").update({ name: n }).eq("id", id) : await sb.from("menu_items").insert({ course, name: n });
+  const { error } = id ? await sb.from("menu_items").update({ name: n }).eq("id", id) : await sb.from("menu_items").insert({ course, name: n, set_id: setId });
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true as const };
