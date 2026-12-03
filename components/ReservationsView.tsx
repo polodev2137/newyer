@@ -16,7 +16,7 @@ import { setStatus } from "@/lib/actions";
 import { TIME_SLOTS } from "@/lib/config";
 import { pln } from "@/lib/util";
 import { cn } from "@/lib/utils";
-import type { MenuSet, Reservation, Room, Status, TableRow as Tbl } from "@/lib/types";
+import type { MenuItem, MenuSet, Reservation, Room, Status, TableRow as Tbl } from "@/lib/types";
 
 type Open = { id: string } | "new" | null;
 
@@ -27,7 +27,7 @@ const FILTERS: { value: "" | Status; label: string }[] = [
   { value: "cancelled", label: "Anulowane" },
 ];
 
-export default function ReservationsView({ reservations, sets, tables, rooms }: { reservations: Reservation[]; sets: MenuSet[]; tables: Tbl[]; rooms: Room[] }) {
+export default function ReservationsView({ reservations, sets, menu, tables, rooms }: { reservations: Reservation[]; sets: MenuSet[]; menu: MenuItem[]; tables: Tbl[]; rooms: Room[] }) {
   const [q, setQ] = useState("");
   const [time, setTime] = useState("");
   const [status, setStatusFilter] = useState<"" | Status>("");
@@ -186,8 +186,8 @@ export default function ReservationsView({ reservations, sets, tables, rooms }: 
             <SheetTitle>{open === "new" ? "Nowa rezerwacja" : "Edycja rezerwacji"}</SheetTitle>
             <SheetDescription className="sr-only">Formularz rezerwacji</SheetDescription>
           </SheetHeader>
-          {open === "new" && <ReservationForm key="new" sets={sets} tables={tables} rooms={rooms} takenBy={takenBy} onDone={close} />}
-          {current && <ReservationForm key={current.id + current.created_at} reservation={current} sets={sets} tables={tables} rooms={rooms} takenBy={takenBy} onDone={close} />}
+          {open === "new" && <ReservationForm key="new" sets={sets} menu={menu} tables={tables} rooms={rooms} takenBy={takenBy} onDone={close} />}
+          {current && <ReservationForm key={current.id + current.created_at} reservation={current} sets={sets} menu={menu} tables={tables} rooms={rooms} takenBy={takenBy} onDone={close} />}
         </SheetContent>
       </Sheet>
     </div>

@@ -1,12 +1,16 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { loadAll } from "@/lib/data";
+import { kitchenTotals } from "@/lib/menu";
 import { pln } from "@/lib/util";
+
+const active0 = (rs: import("@/lib/types").Reservation[]) => rs.filter((r) => r.status !== "cancelled");
 
 export const dynamic = "force-dynamic";
 
 export default async function Summary() {
-  const { reservations, sets, tables } = await loadAll();
+  const { reservations, sets, menu, tables } = await loadAll();
+  const dishes = kitchenTotals(active0(reservations), sets, menu);
   const active = reservations.filter((r) => r.status !== "cancelled");
   const confirmed = active.filter((r) => r.status === "confirmed");
 
@@ -22,11 +26,7 @@ export default async function Summary() {
   const setRows = sets
     .map((s) => {
       const qty = (list: typeof active) => list.reduce((n, r) => n + (r.sets.find((x) => x.set_id === s.id)?.qty ?? 0), 0);
-      const opts: Record<string, number> = {};
-      for (const r of active) for (const [o, n] of Object.entries(r.sets.find((x) => x.set_id === s.id)?.choices ?? {})) opts[o] = (opts[o] ?? 0) + n;
-      const all = qty(active);
-      const chosen = Object.values(opts).reduce((a, b) => a + b, 0);
-      return { ...s, all, conf: qty(confirmed), opts, unchosen: s.options.length ? all - chosen : 0 };
+      return { ...s, all: qty(active), conf: qty(confirmed) };
     })
     .filter((s) => s.all > 0 || s.active);
   const servesOf = new Map(sets.map((s) => [s.id, s.serves]));
@@ -72,12 +72,6 @@ export default async function Summary() {
                   <TableRow key={s.id}>
                     <TableCell>
                       {s.name}
-                      {s.options.length > 0 && s.all > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          {Object.entries(s.opts).map(([o, n]) => `${o}: ${n}`).join(" · ") || "brak wyboru"}
-                          {s.unchosen > 0 && Object.keys(s.opts).length > 0 && ` · bez wyboru: ${s.unchosen}`}
-                        </div>
-                      )}
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{s.all}</TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">{s.conf}</TableCell>
@@ -86,6 +80,23 @@ export default async function Summary() {
                 {setRows.length === 0 && <TableRow><TableCell colSpan={3} className="text-muted-foreground">Brak zestawów.</TableCell></TableRow>}
               </TableBody>
             </Table>
+          </CardContent>
+        </Card>
+
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle className="text-base">Dania dla kuchni</CardTitle></CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {dishes.length === 0 && <p className="text-sm text-muted-foreground">Brak zestawów w rezerwacjach.</p>}
+            {dishes.map((c) => (
+              <div key={c.key} className="space-y-1 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{c.plural}</span>
+                  <span className={c.picked < c.need ? "text-xs text-warning" : "text-xs text-success"}>wybrano {c.picked} / {c.need}</span>
+                </div>
+                {c.rows.map((x) => <div key={x.id} className="flex justify-between"><span>{x.name}</span><b className="tabular-nums">{x.n}</b></div>)}
+                {c.rows.length === 0 && <div className="text-muted-foreground">brak wyboru</div>}
+              </div>
+            ))}
           </CardContent>
         </Card>
 

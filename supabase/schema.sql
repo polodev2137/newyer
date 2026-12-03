@@ -5,7 +5,16 @@ create table if not exists menu_sets (
   name text not null,
   price numeric(10,2) not null default 0,
   serves int not null default 1 check (serves > 0),   -- ile osób obejmuje 1 sztuka zestawu
-  options text[] not null default '{}',               -- np. Zupa / Deser / Zupa + deser
+  options text[] not null default '{}',               -- (stare, nieużywane)
+  courses text[] not null default '{starter,soup,main,dessert}', -- które dania wchodzą w zestaw
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists menu_items (
+  id uuid primary key default gen_random_uuid(),
+  course text not null check (course in ('starter','soup','main','dessert','sharing')),
+  name text not null,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -57,25 +66,28 @@ create table if not exists reservations (
 
 -- Dostęp tylko dla zalogowanych użytkowników
 alter table menu_sets enable row level security;
+alter table menu_items enable row level security;
 alter table rooms enable row level security;
 alter table tables enable row level security;
 alter table reservations enable row level security;
 
 drop policy if exists "staff all" on menu_sets;
+drop policy if exists "staff all" on menu_items;
 drop policy if exists "staff all" on rooms;
 drop policy if exists "staff all" on tables;
 drop policy if exists "staff all" on reservations;
 create policy "staff all" on menu_sets for all to authenticated using (true) with check (true);
+create policy "staff all" on menu_items for all to authenticated using (true) with check (true);
 create policy "staff all" on rooms for all to authenticated using (true) with check (true);
 create policy "staff all" on tables for all to authenticated using (true) with check (true);
 create policy "staff all" on reservations for all to authenticated using (true) with check (true);
 
 -- Przykładowe dane startowe (podmień w aplikacji na swoje)
-insert into menu_sets (name, price, serves, options) values
-  ('Zestaw 1', 300, 1, '{}'),
-  ('Zestaw 2', 250, 1, '{}'),
-  ('Zestaw 3 – sharing plate (2 os.)', 290, 2, '{"Zupa","Deser","Zupa + deser"}'),
-  ('Zestaw 3 – sharing plate (4 os.)', 520, 4, '{"Zupa","Deser","Zupa + deser"}');
+insert into menu_sets (name, price, serves, courses) values
+  ('Zestaw 1', 300, 1, '{starter,soup,main,dessert}'),
+  ('Zestaw 2', 250, 1, '{starter,soup,main,dessert}'),
+  ('Zestaw 3 – sharing plate (2 os.)', 290, 2, '{soup,sharing,dessert}'),
+  ('Zestaw 3 – sharing plate (4 os.)', 520, 4, '{soup,sharing,dessert}');
 
 insert into rooms (name) values ('Sala główna');
 

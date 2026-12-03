@@ -13,6 +13,7 @@ const GAP = 5; // odstęp od stołu
  */
 export function chairsFor(t: Box & { seats: number; rot?: number }, others: Box[]): Chair[] {
   const horiz = t.w >= t.h;
+  if (Math.abs(t.w - t.h) <= 1) return squareChairs(t, others);
   // 5 miejsc przy prostokącie: po 2 na długich bokach + 1 na krótszym boku (z prawej / od dołu)
   const end = t.seats === 5 && Math.max(t.w, t.h) >= 1.5 * Math.min(t.w, t.h) ? 1 : 0;
   const first = Math.ceil((t.seats - end) / 2);
@@ -40,4 +41,26 @@ export function chairsFor(t: Box & { seats: number; rot?: number }, others: Box[
   side(first, 0);
   side(second, 1);
   return out;
+}
+
+/**
+ * Kwadratowy stolik: najpierw para lewo + prawo, potem góra, na końcu dół (maks. 4 krzesła).
+ * Obrót (rot 0–3) przesuwa kolejność, więc krzesła „obracają się” razem ze stolikiem.
+ */
+const SQUARE_ORDER: ("L" | "R" | "T" | "B")[][] = [
+  ["L", "R", "T", "B"],
+  ["T", "B", "R", "L"],
+  ["R", "L", "B", "T"],
+  ["B", "T", "L", "R"],
+];
+function squareChairs(t: Box & { seats: number; rot?: number }, others: Box[]): Chair[] {
+  const order = SQUARE_ORDER[(((t.rot ?? 0) % 4) + 4) % 4];
+  const L = Math.max(12, Math.min(26, t.w / 2));
+  const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+  const at = (s: "L" | "R" | "T" | "B"): Chair =>
+    s === "L" ? { x: t.x - GAP - T, y: cy - L / 2, w: T, h: L }
+    : s === "R" ? { x: t.x + t.w + GAP, y: cy - L / 2, w: T, h: L }
+    : s === "T" ? { x: cx - L / 2, y: t.y - GAP - T, w: L, h: T }
+    : { x: cx - L / 2, y: t.y + t.h + GAP, w: L, h: T };
+  return order.slice(0, Math.min(4, t.seats)).map(at).filter((c) => !others.some((o) => overlaps(c, o)));
 }

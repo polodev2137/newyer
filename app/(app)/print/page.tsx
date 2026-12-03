@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EVENT_NAME } from "@/lib/config";
 import { loadAll } from "@/lib/data";
 import { computeGroups } from "@/lib/layout";
+import { kitchenTotals } from "@/lib/menu";
 import { setsText, STATUS_PL, tablesText } from "@/lib/print";
 import { pln } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const showMap = part !== "list";
   const withCancelled = cancelled === "1";
 
-  const { reservations, sets, items, rooms } = await loadAll();
+  const { reservations, sets, menu, items, rooms } = await loadAll();
   const active = reservations.filter((r) => r.status !== "cancelled");
   const list = [...(withCancelled ? reservations : active)].sort((a, b) => a.time.localeCompare(b.time) || a.guest_name.localeCompare(b.guest_name, "pl"));
   const guests = active.reduce((n, r) => n + r.party_size, 0);
@@ -74,7 +75,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                   <td className="py-0.5 pr-2 font-semibold tabular-nums">{r.time}</td>
                   <td className="pr-2"><b>{r.guest_name}</b> · {r.phone}{r.status === "pending" && <span className="ml-1 font-semibold">(oczekująca)</span>}{r.status === "cancelled" && <span className="ml-1">({STATUS_PL.cancelled})</span>}</td>
                   <td className="pr-2 text-right font-semibold tabular-nums">{r.party_size}</td>
-                  <td className="pr-2">{setsText(r, sets) || "—"}</td>
+                  <td className="pr-2">{setsText(r, sets, menu) || "—"}</td>
                   <td className="pr-2 whitespace-nowrap">{r.deposit ? pln(r.deposit_amount ?? 0) : "—"}</td>
                   <td className="pr-2">{tablesText(r, items) || "—"}</td>
                   <td>{r.notes}</td>
@@ -82,7 +83,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
               ))}
             </tbody>
           </table>
-          <KitchenTotals reservations={active} sets={sets} />
+          <KitchenTotals reservations={active} sets={sets} menu={menu} />
         </section>
       )}
 
@@ -91,20 +92,18 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function KitchenTotals({ reservations, sets }: { reservations: Reservation[]; sets: import("@/lib/types").MenuSet[] }) {
+function KitchenTotals({ reservations, sets, menu }: { reservations: Reservation[]; sets: import("@/lib/types").MenuSet[]; menu: import("@/lib/types").MenuItem[] }) {
   const rows = sets
-    .map((s) => {
-      const qty = reservations.reduce((n, r) => n + (r.sets.find((x) => x.set_id === s.id)?.qty ?? 0), 0);
-      const opts: Record<string, number> = {};
-      for (const r of reservations) for (const [o, n] of Object.entries(r.sets.find((x) => x.set_id === s.id)?.choices ?? {})) opts[o] = (opts[o] ?? 0) + n;
-      return { s, qty, opts };
-    })
+    .map((s) => ({ s, qty: reservations.reduce((n, r) => n + (r.sets.find((x) => x.set_id === s.id)?.qty ?? 0), 0) }))
     .filter((x) => x.qty > 0);
   if (!rows.length) return null;
+  const dishes = kitchenTotals(reservations, sets, menu).filter((c) => c.rows.length > 0);
   return (
-    <div className="mt-2 break-inside-avoid border-t border-black pt-1 text-[10px]">
-      <b>Zestawy razem: </b>
-      {rows.map((x) => `${x.s.name}: ${x.qty}${Object.keys(x.opts).length ? ` (${Object.entries(x.opts).map(([o, n]) => `${o} ${n}`).join(", ")})` : ""}`).join(" · ")}
+    <div className="mt-2 break-inside-avoid space-y-0.5 border-t border-black pt-1 text-[10px]">
+      <div><b>Zestawy razem: </b>{rows.map((x) => `${x.s.name}: ${x.qty}`).join(" · ")}</div>
+      {dishes.map((c) => (
+        <div key={c.key}><b>{c.plural}: </b>{c.rows.map((x) => `${x.name} ${x.n}`).join(" · ")}{c.picked < c.need ? ` · bez wyboru: ${c.need - c.picked}` : ""}</div>
+      ))}
     </div>
   );
 }

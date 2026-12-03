@@ -11,10 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { assignTables, unassignTables } from "@/lib/actions";
 import { chairsFor } from "@/lib/chairs";
+import { picksText } from "@/lib/menu";
 import { computeGroups } from "@/lib/layout";
 import { pln, tableStates } from "@/lib/util";
 import { cn } from "@/lib/utils";
-import type { MenuSet, Reservation, Room, TableRow } from "@/lib/types";
+import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "@/lib/types";
 
 type Kind = "free" | "pending" | "taken" | "blocked";
 
@@ -29,7 +30,7 @@ const DOT: Record<Kind, string> = { free: "bg-muted-foreground/40", pending: "bg
 const STATUS_TEXT: Record<Kind, string> = { free: "fill-muted-foreground", pending: "fill-warning", taken: "fill-success", blocked: "fill-muted-foreground" };
 const LEGEND: [Kind, string][] = [["free", "Wolny"], ["pending", "Oczekująca"], ["taken", "Potwierdzona"], ["blocked", "Zablokowany"]];
 
-export default function MapView({ rooms, items, reservations, sets }: { rooms: Room[]; items: TableRow[]; reservations: Reservation[]; sets: MenuSet[] }) {
+export default function MapView({ rooms, items, reservations, sets, menu }: { rooms: Room[]; items: TableRow[]; reservations: Reservation[]; sets: MenuSet[]; menu: MenuItem[] }) {
   const [roomId, setRoomId] = useState(rooms[0]?.id);
   const [selected, setSelected] = useState<string | null>(null);
   const [wholeGroup, setWholeGroup] = useState(true);
@@ -219,7 +220,7 @@ export default function MapView({ rooms, items, reservations, sets }: { rooms: R
                   <div className="text-muted-foreground">{state.reservation.time} · {state.reservation.party_size} os. · {state.reservation.phone}</div>
                   <div className="text-muted-foreground">Stoły: {state.reservation.table_ids.map((id) => tables.find((t) => t.id === id)?.label ?? "?").join(", ")}</div>
                 </div>
-                <ReservationBill r={state.reservation} sets={sets} />
+                <ReservationBill r={state.reservation} sets={sets} menu={menu} />
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => unassignTables(state.reservation.id, [sel.id]), "Zwolniono stolik")}>Zwolnij ten stolik</Button>
                   {state.reservation.table_ids.length > 1 && (
@@ -319,10 +320,10 @@ function TableGlyph({ it, kind, reservation, selected, hideText, others }: { it:
   );
 }
 
-function ReservationBill({ r, sets }: { r: Reservation; sets: MenuSet[] }) {
+function ReservationBill({ r, sets, menu }: { r: Reservation; sets: MenuSet[]; menu: MenuItem[] }) {
   const lines = r.sets.map((q) => {
     const set = sets.find((x) => x.id === q.set_id);
-    const opts = q.choices ? Object.entries(q.choices).filter(([, n]) => n > 0).map(([o, n]) => `${n}× ${o}`).join(", ") : "";
+    const opts = picksText(q, menu);
     return { id: q.set_id, name: set?.name ?? "?", qty: q.qty, sum: (set?.price ?? 0) * q.qty, opts };
   });
   const total = lines.reduce((a, l) => a + l.sum, 0);
@@ -333,7 +334,7 @@ function ReservationBill({ r, sets }: { r: Reservation; sets: MenuSet[] }) {
       {lines.length === 0 && <p className="text-muted-foreground">Brak wybranych zestawów.</p>}
       {lines.map((l) => (
         <div key={l.id} className="flex items-start justify-between gap-2">
-          <span>{l.qty}× {l.name}{l.opts && <span className="block text-xs text-muted-foreground">{l.opts}</span>}</span>
+          <span>{l.qty}× {l.name}{l.opts && <span className="block whitespace-pre-line text-xs text-muted-foreground">{l.opts.split(" · ").join("\n")}</span>}</span>
           <span className="tabular-nums">{pln(l.sum)}</span>
         </div>
       ))}

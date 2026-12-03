@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveSet, toggleSet } from "@/lib/actions";
+import { COURSES, setCourses } from "@/lib/menu";
 import { cn } from "@/lib/utils";
 import type { MenuSet } from "@/lib/types";
 
@@ -17,7 +18,7 @@ export default function SetRow({ set }: { set?: MenuSet }) {
   }, [state, set]);
 
   return (
-    <form action={action} className={cn("grid gap-2 sm:grid-cols-[1fr_6rem_6rem_1.4fr_auto] sm:items-end", set && !set.active && "opacity-60")}>
+    <form action={action} className={cn("grid gap-2 sm:grid-cols-[1fr_6rem_6rem_2fr_auto] sm:items-end", set && !set.active && "opacity-60")}>
       <div className="space-y-1">
         <Label className="text-xs text-muted-foreground">Nazwa</Label>
         <Input name="name" placeholder="np. Zestaw 1" defaultValue={set?.name} required />
@@ -31,8 +32,15 @@ export default function SetRow({ set }: { set?: MenuSet }) {
         <Input name="serves" type="number" min={1} inputMode="numeric" defaultValue={set?.serves ?? 1} required />
       </div>
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">Warianty (po przecinku, opcjonalnie)</Label>
-        <Input name="options" placeholder="Zupa, Deser, Zupa + deser" defaultValue={set?.options.join(", ")} />
+        <Label className="text-xs text-muted-foreground">Dania w zestawie</Label>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 py-1.5">
+          {COURSES.map((c) => (
+            <label key={c.key} className="flex items-center gap-1.5 text-sm">
+              <input type="checkbox" name="courses" value={c.key} defaultChecked={(set ? setCourses(set) : ["starter", "soup", "main", "dessert"]).includes(c.key)} className="size-4 accent-primary" />
+              {c.label}
+            </label>
+          ))}
+        </div>
       </div>
       <div className="flex gap-2">
         <Button disabled={pending}>{set ? "Zapisz" : "Dodaj"}</Button>

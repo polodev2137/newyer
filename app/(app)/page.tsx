@@ -4,6 +4,6 @@ import { loadAll } from "@/lib/data";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { reservations, sets, tables, rooms } = await loadAll();
-  return <ReservationsView reservations={reservations} sets={sets} tables={tables} rooms={rooms} />;
+  const { reservations, sets, menu, tables, rooms } = await loadAll();
+  return <ReservationsView reservations={reservations} sets={sets} menu={menu} tables={tables} rooms={rooms} />;
 }

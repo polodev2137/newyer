@@ -1,6 +1,7 @@
 import { TIME_SLOTS } from "./config";
 import { computeGroups, groupSig } from "./layout";
-import type { MenuSet, Reservation, Room, TableRow } from "./types";
+import { needFor, setCourses } from "./menu";
+import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "./types";
 
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = <T,>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
@@ -94,15 +95,14 @@ const ascii = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(
 
 const TIME_WEIGHTS: [string, number][] = TIME_SLOTS.map((t) => [t, ["19:00", "19:30", "20:00", "20:30", "21:00"].includes(t) ? 5 : 2]);
 
-function setsFor(party: number, sets: MenuSet[]): Reservation["sets"] {
+function setsFor(party: number, sets: MenuSet[], menu: MenuItem[]): Reservation["sets"] {
   const active = sets.filter((s) => s.active);
   const singles = active.filter((s) => s.serves === 1);
   const plates = (k: number) => active.find((s) => s.serves === k);
-  const counts = new Map<string, { qty: number; choices: Record<string, number> }>();
+  const counts = new Map<string, { s: MenuSet; qty: number }>();
   const add = (s: MenuSet) => {
-    const e = counts.get(s.id) ?? { qty: 0, choices: {} };
+    const e = counts.get(s.id) ?? { s, qty: 0 };
     e.qty++;
-    if (s.options.length) { const o = pick(s.options); e.choices[o] = (e.choices[o] ?? 0) + 1; }
     counts.set(s.id, e);
   };
   let left = party;
@@ -112,10 +112,21 @@ function setsFor(party: number, sets: MenuSet[]): Reservation["sets"] {
     else if (singles.length) { add(pick(singles)); left -= 1; }
     else break;
   }
-  return [...counts.entries()].map(([set_id, e]) => ({ set_id, qty: e.qty, ...(Object.keys(e.choices).length ? { choices: e.choices } : {}) }));
+  return [...counts.entries()].map(([set_id, { s, qty }]) => {
+    const picks: Record<string, Record<string, number>> = {};
+    for (const c of setCourses(s)) {
+      const opts = menu.filter((m) => m.course === c && m.active);
+      if (!opts.length) continue;
+      const n = needFor(s, c, qty);
+      const p: Record<string, number> = {};
+      for (let i = 0; i < n; i++) { const m = pick(opts); p[m.id] = (p[m.id] ?? 0) + 1; }
+      picks[c] = p;
+    }
+    return { set_id, qty, ...(Object.keys(picks).length ? { picks } : {}) };
+  });
 }
 
-export function generateReservations(items: TableRow[], sets: MenuSet[], target = 70) {
+export function generateReservations(items: TableRow[], sets: MenuSet[], menu: MenuItem[], target = 70) {
   // sloty do przypisania: pojedynczy stolik albo cały połączony stół
   const groups = computeGroups(items);
   const slots = new Map<string, { ids: string[]; seats: number }>();
@@ -170,7 +181,7 @@ export function generateReservations(items: TableRow[], sets: MenuSet[], target 
       email: Math.random() < 0.35 ? `${ascii(first)}.${ascii(last)}@example.com` : null,
       notes: Math.random() < 0.25 ? pick(NOTES) : null,
       table_ids,
-      sets: noSets ? [] : setsFor(party, sets),
+      sets: noSets ? [] : setsFor(party, sets, menu),
       demo: true,
     };
   });

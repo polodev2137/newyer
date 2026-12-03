@@ -1,5 +1,6 @@
 import { computeGroups } from "./layout";
-import type { MenuSet, Reservation, TableRow } from "./types";
+import { picksText } from "./menu";
+import type { MenuItem, MenuSet, Reservation, TableRow } from "./types";
 
 /** Tekst „Stół” dla rezerwacji: pełne połączone stoły pod nazwą, reszta po numerach. */
 export function tablesText(r: Reservation, items: TableRow[]) {
@@ -21,12 +22,12 @@ export function tablesText(r: Reservation, items: TableRow[]) {
   return parts.join(", ");
 }
 
-export function setsText(r: Reservation, sets: MenuSet[]) {
+export function setsText(r: Reservation, sets: MenuSet[], menu: MenuItem[] = []) {
   return r.sets
     .map((s) => {
       const name = sets.find((x) => x.id === s.set_id)?.name ?? "?";
-      const ch = s.choices && Object.keys(s.choices).length ? ` (${Object.entries(s.choices).map(([o, n]) => `${n}× ${o}`).join(", ")})` : "";
-      return `${s.qty}× ${name}${ch}`;
+      const dishes = picksText(s, menu);
+      return `${s.qty}× ${name}${dishes ? ` (${dishes})` : ""}`;
     })
     .join("; ");
 }

@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import ReservationForm from "@/components/ReservationForm";
 import { Card } from "@/components/ui/card";
-import type { MenuSet, Reservation, Room, TableRow } from "@/lib/types";
+import type { MenuItem, MenuSet, Reservation, Room, TableRow } from "@/lib/types";
 
 /** Pełnostronicowy formularz (linki z mapy). Na liście używany jest panel boczny. */
-export default function FormPage(props: { reservation?: Reservation; sets: MenuSet[]; tables: TableRow[]; rooms: Room[]; takenBy: Record<string, string> }) {
+export default function FormPage(props: { reservation?: Reservation; sets: MenuSet[]; menu: MenuItem[]; tables: TableRow[]; rooms: Room[]; takenBy: Record<string, string> }) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-lg">

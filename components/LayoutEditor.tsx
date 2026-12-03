@@ -333,7 +333,7 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1"><Label>{sel.kind === "table" ? "Numer" : "Opis"}</Label><Input value={sel.label} onChange={(e) => patch(sel.id, { label: e.target.value })} /></div>
                 {sel.kind === "table" && (
-                  <div className="space-y-1"><Label>Miejsca</Label><Input type="number" min={1} value={sel.seats} onChange={(e) => patch(sel.id, { seats: Number(e.target.value) })} /></div>
+                  <div className="space-y-1"><Label>Miejsca</Label><Input type="number" min={1} max={Math.abs(sel.w - sel.h) <= 1 ? 4 : undefined} value={sel.seats} onChange={(e) => patch(sel.id, { seats: Math.abs(sel.w - sel.h) <= 1 ? Math.min(4, Math.max(1, Number(e.target.value))) : Number(e.target.value) })} /></div>
                 )}
                 {sel.kind === "decor" && (
                   <>

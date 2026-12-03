@@ -1,5 +1,9 @@
 export type Status = "pending" | "confirmed" | "cancelled";
 
+export type Course = "starter" | "soup" | "main" | "dessert" | "sharing";
+
+export type MenuItem = { id: string; course: Course; name: string; active: boolean };
+
 export type MenuSet = {
   id: string;
   name: string;
@@ -8,6 +12,8 @@ export type MenuSet = {
   serves: number;
   /** warianty do wyboru, np. Zupa / Deser / Zupa + deser */
   options: string[];
+  /** które dania wchodzą w zestaw (kolejność wg COURSES) */
+  courses: Course[];
   active: boolean;
 };
 
@@ -34,7 +40,8 @@ export type TableRow = {
   group_sig?: string | null;
 };
 
-export type SetQty = { set_id: string; qty: number; choices?: Record<string, number> };
+/** picks: danie → (id pozycji → ile porcji) */
+export type SetQty = { set_id: string; qty: number; choices?: Record<string, number>; picks?: Record<string, Record<string, number>> };
 
 export type Reservation = {
   id: string;
