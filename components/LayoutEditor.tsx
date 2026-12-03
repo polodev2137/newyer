@@ -77,7 +77,11 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
     if (!sel || !room) return;
     const w = sel.h, h = sel.w;
     const c = clampToRoom({ x: sel.x, y: sel.y, w, h }, room);
-    patch(sel.id, { w, h, ...c });
+    // obrót ma 4 pozycje (prawo → dół → lewo → góra); parzysty rot = poziomo, nieparzysty = pionowo
+    const horiz = sel.w >= sel.h;
+    const cur = sel.rot ?? 0;
+    const eff = sel.w === sel.h || horiz === (cur % 2 === 0) ? cur : horiz ? 0 : 1;
+    patch(sel.id, { w, h, ...c, rot: (eff + 1) % 4 });
   }
 
   function remove() {

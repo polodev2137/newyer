@@ -26,6 +26,8 @@ export type TableRow = {
   h: number;
   shape: "rect" | "round";
   blocked: boolean;
+  /** obrót w krokach co 90° zgodnie z ruchem wskazówek: 0 prawo, 1 dół, 2 lewo, 3 góra (strona krzesła na krótkim boku) */
+  rot?: number;
   /** nazwa i liczba miejsc połączonego stołu (ważne tylko, gdy group_sig zgadza się ze składem grupy) */
   group_name?: string | null;
   group_seats?: number | null;

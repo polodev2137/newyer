@@ -11,7 +11,7 @@ const GAP = 5; // odstęp od stołu
  * Krzesło, które zahaczyłoby o sąsiedni stół/element (np. na styku połączonych stołów), jest pomijane –
  * dzięki temu połączone stoły mają krzesła tylko po zewnętrznych bokach.
  */
-export function chairsFor(t: Box & { seats: number }, others: Box[]): Chair[] {
+export function chairsFor(t: Box & { seats: number; rot?: number }, others: Box[]): Chair[] {
   const horiz = t.w >= t.h;
   // 5 miejsc przy prostokącie: po 2 na długich bokach + 1 na krótszym boku (z prawej / od dołu)
   const end = t.seats === 5 && Math.max(t.w, t.h) >= 1.5 * Math.min(t.w, t.h) ? 1 : 0;
@@ -19,12 +19,14 @@ export function chairsFor(t: Box & { seats: number }, others: Box[]): Chair[] {
   const second = t.seats - end - first;
   const out: Chair[] = [];
   if (end) {
+    const r = t.rot ?? 0;
+    // strona krzesła na krótkim boku: poziomo – prawo (0) / lewo (2), pionowo – dół (1) / góra (3)
+    const far = horiz ? r === 0 || r !== 2 : r !== 3;
     const c: Chair = horiz
-      ? { x: t.x + t.w + GAP, y: t.y + t.h / 2 - 13, w: T, h: 26 }
-      : { x: t.x + t.w / 2 - 13, y: t.y + t.h + GAP, w: 26, h: T };
+      ? { x: far ? t.x + t.w + GAP : t.x - GAP - T, y: t.y + t.h / 2 - 13, w: T, h: 26 }
+      : { x: t.x + t.w / 2 - 13, y: far ? t.y + t.h + GAP : t.y - GAP - T, w: 26, h: T };
     if (!others.some((o) => overlaps(c, o))) out.push(c);
   }
-
   const side = (count: number, which: 0 | 1) => {
     const L = Math.max(12, Math.min(26, (horiz ? t.w : t.h) / Math.max(count, 1) - 6));
     for (let i = 0; i < count; i++) {

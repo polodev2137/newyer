@@ -33,6 +33,7 @@ create table if not exists tables (
   blocked boolean not null default false,
   group_name text,     -- nazwa połączonego stołu
   group_seats int,     -- liczba miejsc połączonego stołu (nadpisanie sumy)
+  rot smallint not null default 0 check (rot between 0 and 3), -- obrót co 90° (0 prawo, 1 dół, 2 lewo, 3 góra)
   group_sig text       -- podpis składu grupy; nadpisanie ważne tylko gdy skład się zgadza
 );
 

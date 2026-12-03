@@ -170,6 +170,7 @@ export async function saveLayout(rooms: Room[], items: TableRow[]): Promise<Form
     w: Math.max(20, Math.round(t.w)),
     h: Math.max(20, Math.round(t.h)),
     shape: t.shape === "round" ? "round" : "rect",
+    rot: Math.min(3, Math.max(0, Math.round(t.rot ?? 0))),
     blocked: t.kind === "table" && !!t.blocked,
     group_name: t.group_name?.trim() || null,
     group_seats: t.group_seats && t.group_seats > 0 ? Math.round(t.group_seats) : null,
