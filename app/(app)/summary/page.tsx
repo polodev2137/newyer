@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { kitchenRows } from "@/lib/kitchen";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { loadAll } from "@/lib/data";
@@ -8,11 +11,17 @@ const active0 = (rs: import("@/lib/types").Reservation[]) => rs.filter((r) => r.
 
 export const dynamic = "force-dynamic";
 
-export default async function Summary() {
-  const { reservations, sets, menu, tables } = await loadAll();
+export default async function Summary({ searchParams }: { searchParams: Promise<{ confirmed?: string }> }) {
+  const onlyConfirmed = (await searchParams).confirmed === "1";
+  const { reservations, sets, menu, tables, items } = await loadAll();
   const dishes = kitchenTotals(active0(reservations), sets, menu);
   const active = reservations.filter((r) => r.status !== "cancelled");
   const confirmed = active.filter((r) => r.status === "confirmed");
+
+  const plan = kitchenRows(reservations.filter((r) => (onlyConfirmed ? r.status === "confirmed" : r.status !== "cancelled")), sets, menu, items);
+  const planByTime = new Map<string, typeof plan>();
+  for (const r of plan) planByTime.set(r.time, [...(planByTime.get(r.time) ?? []), r]);
+  const q = onlyConfirmed ? "&confirmed=1" : "";
 
   const byTime = new Map<string, { res: number; guests: number }>();
   for (const r of active) {
@@ -52,6 +61,44 @@ export default async function Summary() {
         <Stat label="Zadatki" value={pln(depositSum)} sub={`${deposits.length} rezerwacji`} />
         <Stat label="Wartość zestawów" value={pln(setsValue)} />
       </div>
+
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center gap-2">
+          <CardTitle className="text-base">Plan dla kuchni</CardTitle>
+          <span className="text-xs text-muted-foreground">godzina, osoby, stół i wybrane dania – bez danych gości</span>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Link href={onlyConfirmed ? "/summary" : "/summary?confirmed=1"} className={buttonVariants({ variant: onlyConfirmed ? "secondary" : "outline", size: "sm" })}>
+              {onlyConfirmed ? "Tylko potwierdzone ✓" : "Tylko potwierdzone"}
+            </Link>
+            <Link href={`/print?part=kitchen${q}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Drukuj / PDF</Link>
+            <a href={`/export/kitchen${onlyConfirmed ? "?confirmed=1" : ""}`} download className={buttonVariants({ variant: "outline", size: "sm" })}>Pobierz CSV</a>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {plan.length === 0 && <p className="text-sm text-muted-foreground">Brak rezerwacji.</p>}
+          {[...planByTime.entries()].map(([time, rows]) => (
+            <div key={time} className="grid gap-x-4 gap-y-1 sm:grid-cols-[5.5rem_1fr]">
+              <div className="text-sm font-semibold tabular-nums">{time}<span className="block text-xs font-normal text-muted-foreground">{rows.reduce((n, r) => n + r.party, 0)} os.</span></div>
+              <div className="divide-y rounded-md border">
+                {rows.map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                    <span className="w-20 shrink-0 font-medium tabular-nums">{r.party} os.</span>
+                    <span className="w-28 shrink-0 text-muted-foreground">{r.tables || "brak stołu"}</span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      {r.lines.length === 0 && <span className="text-muted-foreground">bez zestawów</span>}
+                      {r.lines.map((l, i) => (
+                        <div key={i}><b>{l.qty}× {l.name}</b>{l.dishes && <span className="block text-xs text-muted-foreground">{l.dishes.split(" · ").join("  ·  ")}</span>}</div>
+                      ))}
+                    </div>
+                    {r.status === "pending" && <span className="text-xs text-warning">oczekująca</span>}
+                    {r.missing > 0 && <span className="text-xs text-warning">brak wyboru: {r.missing}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {(mismatched.length > 0 || noSets.length > 0) && (
         <Card className="gap-1 border-primary/40 bg-primary/5 px-4 py-3 text-sm">

@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EVENT_NAME } from "@/lib/config";
 import { loadAll } from "@/lib/data";
 import { computeGroups } from "@/lib/layout";
+import { kitchenRows } from "@/lib/kitchen";
 import { kitchenTotals } from "@/lib/menu";
 import { setsText, STATUS_PL, tablesText } from "@/lib/print";
 import { pln } from "@/lib/util";
@@ -19,10 +20,12 @@ const TONE = {
   blocked: { fill: "#e5e7eb", stroke: "#6b7280" },
 } as const;
 
-export default async function PrintPage({ searchParams }: { searchParams: Promise<{ part?: string; cancelled?: string }> }) {
-  const { part = "all", cancelled } = await searchParams;
-  const showList = part !== "map";
-  const showMap = part !== "list";
+export default async function PrintPage({ searchParams }: { searchParams: Promise<{ part?: string; cancelled?: string; confirmed?: string }> }) {
+  const { part = "all", cancelled, confirmed } = await searchParams;
+  const showKitchen = part === "kitchen";
+  const onlyConfirmed = confirmed === "1";
+  const showList = part !== "map" && !showKitchen;
+  const showMap = part !== "list" && !showKitchen;
   const withCancelled = cancelled === "1";
 
   const { reservations, sets, menu, items, rooms } = await loadAll();
@@ -45,9 +48,12 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           {tab(`/print?part=all${q}`, "Lista + mapa", part === "all")}
           {tab(`/print?part=list${q}`, "Tylko lista", part === "list")}
           {tab(`/print?part=map${q}`, "Tylko mapa", part === "map")}
+          {tab(`/print?part=kitchen${onlyConfirmed ? "&confirmed=1" : ""}`, "Kuchnia", showKitchen)}
         </div>
-        {tab(`/print?part=${part}${withCancelled ? "" : "&cancelled=1"}`, withCancelled ? "Ukryj anulowane" : "Pokaż anulowane", false)}
-        <a href="/export" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>Pobierz CSV</a>
+        {showKitchen
+          ? tab(`/print?part=kitchen${onlyConfirmed ? "" : "&confirmed=1"}`, onlyConfirmed ? "Dodaj oczekujące" : "Tylko potwierdzone", false)
+          : tab(`/print?part=${part}${withCancelled ? "" : "&cancelled=1"}`, withCancelled ? "Ukryj anulowane" : "Pokaż anulowane", false)}
+        <a href={showKitchen ? `/export/kitchen${onlyConfirmed ? "?confirmed=1" : ""}` : "/export"} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>Pobierz CSV</a>
       </div>
       <p className="text-sm text-muted-foreground print:hidden">
         W oknie drukowania wybierz „Zapisz jako PDF”, żeby wyeksportować plik. Lista jest układana pionowo (A4), mapa każdej sali poziomo – po jednej kartce na salę.
@@ -86,6 +92,42 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           <KitchenTotals reservations={active} sets={sets} menu={menu} />
         </section>
       )}
+
+      {showKitchen && (() => {
+        const src = reservations.filter((r) => (onlyConfirmed ? r.status === "confirmed" : r.status !== "cancelled"));
+        const rows = kitchenRows(src, sets, menu, items);
+        return (
+          <section className="sheet sheet-list mx-auto w-[210mm] max-w-full bg-white p-[10mm] text-black shadow-sm ring-1 ring-black/10">
+            <div className="mb-2 flex items-end justify-between border-b border-black pb-1.5">
+              <h1 className="text-base font-bold">{EVENT_NAME} – plan dla kuchni</h1>
+              <div className="text-right text-[10px] leading-tight text-neutral-600">
+                <div>{rows.length} rezerwacji · {src.reduce((n, r) => n + r.party_size, 0)} gości{onlyConfirmed ? " · tylko potwierdzone" : ""}</div>
+                <div>wydruk: {printed}</div>
+              </div>
+            </div>
+            <table className="w-full border-collapse text-[10px] leading-tight">
+              <thead>
+                <tr className="border-b border-black text-left"><th className="py-1 pr-2">Godz.</th><th className="pr-2 text-right">Os.</th><th className="pr-2">Stół</th><th>Zestawy i wybrane dania</th></tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="break-inside-avoid border-b border-neutral-300 align-top">
+                    <td className="py-0.5 pr-2 font-semibold tabular-nums">{r.time}</td>
+                    <td className="pr-2 text-right font-semibold tabular-nums">{r.party}</td>
+                    <td className="pr-2 whitespace-nowrap">{r.tables || "—"}{r.status === "pending" && <span className="ml-1 font-semibold">(ocz.)</span>}</td>
+                    <td>
+                      {r.lines.length === 0 && "—"}
+                      {r.lines.map((l, i) => <div key={i}><b>{l.qty}× {l.name}</b>{l.dishes && ` – ${l.dishes}`}</div>)}
+                      {r.missing > 0 && <div className="font-semibold">brak wyboru dań: {r.missing}</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <KitchenTotals reservations={src} sets={sets} menu={menu} />
+          </section>
+        );
+      })()}
 
       {showMap && rooms.map((room) => <MapSheet key={room.id} room={room} items={items.filter((i) => i.room_id === room.id)} allItems={items} reservations={reservations} printed={printed} />)}
     </div>

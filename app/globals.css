@@ -24,7 +24,11 @@
 .tg:hover .tm-label, .tg[data-open="true"] .tm-label { opacity: 1; }
 .tg .g-label { transition: opacity 0.35s ease-in-out; }
 .tg:hover .g-label, .tg[data-open="true"] .g-label { opacity: 0; }
+/* podświetlenie stolika zaznaczonej rezerwacji */
+.hl-ring { animation: hl-pulse 1.4s ease-in-out infinite; }
+@keyframes hl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
+  .hl-ring { animation: none; }
   .tg .tm, .tg .tm-label, .tg .g-label { transition: none; }
 }
 

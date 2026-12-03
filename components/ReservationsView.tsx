@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangleIcon, CheckIcon, PlusIcon, PrinterIcon, SearchIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, PencilIcon, PlusIcon, PrinterIcon, SearchIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import ReservationForm from "@/components/ReservationForm";
@@ -18,7 +18,7 @@ import { pln } from "@/lib/util";
 import { cn } from "@/lib/utils";
 import type { MenuItem, MenuSet, Reservation, Room, Status, TableRow as Tbl } from "@/lib/types";
 
-type Open = { id: string } | "new" | null;
+export type Open = { id: string } | "new" | null;
 
 const FILTERS: { value: "" | Status; label: string }[] = [
   { value: "", label: "Wszystkie" },
@@ -27,11 +27,13 @@ const FILTERS: { value: "" | Status; label: string }[] = [
   { value: "cancelled", label: "Anulowane" },
 ];
 
-export default function ReservationsView({ reservations, sets, menu, tables, rooms }: { reservations: Reservation[]; sets: MenuSet[]; menu: MenuItem[]; tables: Tbl[]; rooms: Room[] }) {
+export default function ReservationsView({ reservations, sets, menu, tables, rooms, selectedId, onSelect, embedded, open: openProp, onOpenChange }: { reservations: Reservation[]; sets: MenuSet[]; menu: MenuItem[]; tables: Tbl[]; rooms: Room[]; selectedId?: string | null; onSelect?: (id: string | null) => void; embedded?: boolean; open?: Open; onOpenChange?: (o: Open) => void }) {
   const [q, setQ] = useState("");
   const [time, setTime] = useState("");
   const [status, setStatusFilter] = useState<"" | Status>("");
-  const [open, setOpen] = useState<Open>(null);
+  const [openLocal, setOpenLocal] = useState<Open>(null);
+  const open = openProp !== undefined ? openProp : openLocal;
+  const setOpen = useCallback((o: Open) => { setOpenLocal(o); onOpenChange?.(o); }, [onOpenChange]);
   const [, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -51,10 +53,6 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
   const coverage = (r: Reservation) => r.sets.reduce((n, s) => n + s.qty * (servesOf.get(s.set_id) ?? 1), 0);
   const tableLabel = useMemo(() => new Map(tables.map((t) => [t.id, t.label])), [tables]);
 
-  const active = reservations.filter((r) => r.status !== "cancelled");
-  const guests = active.reduce((n, r) => n + r.party_size, 0);
-  const deposits = active.reduce((n, r) => n + (r.deposit ? (r.deposit_amount ?? 0) : 0), 0);
-  const confirmed = reservations.filter((r) => r.status === "confirmed").length;
 
   const needle = q.trim().toLowerCase();
   const rows = reservations.filter(
@@ -72,7 +70,7 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
     return m;
   }, [reservations, current]);
 
-  const close = useCallback(() => setOpen(null), []);
+  const close = useCallback(() => setOpen(null), [setOpen]);
 
   function quick(id: string, s: Status) {
     startTransition(async () => {
@@ -83,13 +81,6 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Rezerwacje" value={active.length} />
-        <Stat label="Goście" value={guests} />
-        <Stat label="Potwierdzone" value={confirmed} />
-        <Stat label="Zadatki" value={pln(deposits)} />
-      </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
           <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -125,18 +116,18 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
         ))}
       </div>
 
-      <Card className="overflow-hidden p-0">
+      <Card className={cn("overflow-hidden p-0", embedded && "[&_td]:px-2 [&_th]:px-2")}>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-16">Godz.</TableHead>
               <TableHead>Gość</TableHead>
               <TableHead className="w-12 text-right">Os.</TableHead>
-              <TableHead className="hidden md:table-cell">Zestawy</TableHead>
-              <TableHead className="hidden sm:table-cell">Zadatek</TableHead>
-              <TableHead className="hidden sm:table-cell">Stół</TableHead>
+              <TableHead className={embedded ? "hidden" : "hidden md:table-cell"}>Zestawy</TableHead>
+              <TableHead className={embedded ? "hidden" : "hidden sm:table-cell"}>Zadatek</TableHead>
+              <TableHead className={embedded ? undefined : "hidden sm:table-cell"}>Stół</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-20" />
+              <TableHead className="w-24" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -144,14 +135,14 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
               <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">Brak rezerwacji.</TableCell></TableRow>
             )}
             {rows.map((r) => (
-              <TableRow key={r.id} onClick={() => setOpen({ id: r.id })} className={cn("cursor-pointer", r.status === "cancelled" && "opacity-50")}>
+              <TableRow key={r.id} onClick={() => (onSelect ? onSelect(selectedId === r.id ? null : r.id) : setOpen({ id: r.id }))} data-state={selectedId === r.id ? "selected" : undefined} className={cn("cursor-pointer", r.status === "cancelled" && "opacity-50", selectedId === r.id && "bg-primary/15 hover:bg-primary/20")}>
                 <TableCell className="font-medium tabular-nums">{r.time}</TableCell>
                 <TableCell>
                   <div className="font-medium">{r.guest_name}</div>
                   <div className="text-xs text-muted-foreground">{r.phone}</div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{r.party_size}</TableCell>
-                <TableCell className="hidden max-w-64 text-muted-foreground md:table-cell">
+                <TableCell className={cn("max-w-64 text-muted-foreground", embedded ? "hidden" : "hidden md:table-cell")}>
                   <div className="flex items-center gap-1.5">
                     <span className="truncate">{r.sets.map((s) => `${s.qty}× ${setName.get(s.set_id) ?? "?"}`).join(", ") || "—"}</span>
                     {r.status !== "cancelled" && r.sets.length > 0 && coverage(r) !== r.party_size && (
@@ -161,11 +152,12 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="hidden tabular-nums sm:table-cell">{r.deposit ? pln(r.deposit_amount ?? 0) : <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell className="hidden sm:table-cell">{r.table_ids.map((t) => tableLabel.get(t) ?? "?").join(", ") || <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className={cn("tabular-nums", embedded ? "hidden" : "hidden sm:table-cell")}>{r.deposit ? pln(r.deposit_amount ?? 0) : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className={embedded ? undefined : "hidden sm:table-cell"}>{r.table_ids.map((t) => tableLabel.get(t) ?? "?").join(", ") || <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell><StatusBadge status={r.status} /></TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
+                    {onSelect && <Button size="icon-sm" variant="ghost" aria-label="Edytuj" title="Edytuj" onClick={() => setOpen({ id: r.id })}><PencilIcon /></Button>}
                     {r.status === "pending" && (
                       <Button size="icon-sm" variant="ghost" aria-label="Potwierdź" title="Potwierdź" onClick={() => quick(r.id, "confirmed")}><CheckIcon /></Button>
                     )}
@@ -191,14 +183,5 @@ export default function ReservationsView({ reservations, sets, menu, tables, roo
         </SheetContent>
       </Sheet>
     </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <Card className="gap-1 px-4 py-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
-    </Card>
   );
 }
