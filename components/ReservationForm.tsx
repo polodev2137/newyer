@@ -1,133 +1,172 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import Link from "next/link";
-import { saveReservation, deleteReservation } from "@/lib/actions";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { deleteReservation, saveReservation } from "@/lib/actions";
 import { TIME_SLOTS } from "@/lib/config";
 import { pln } from "@/lib/util";
-import type { MenuSet, Reservation, TableRow } from "@/lib/types";
+import type { MenuSet, Reservation, Room, TableRow } from "@/lib/types";
 
 export default function ReservationForm({
   reservation,
   sets,
   tables,
+  rooms,
   takenBy,
+  onDone,
 }: {
   reservation?: Reservation;
   sets: MenuSet[];
   tables: TableRow[];
+  rooms: Room[];
   /** tableId -> imię gościa, który zajmuje stół (inna, nieanulowana rezerwacja) */
   takenBy: Record<string, string>;
+  onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(saveReservation.bind(null, reservation?.id ?? null), undefined);
   const [deposit, setDeposit] = useState(reservation?.deposit ?? false);
+  const [deleting, startDelete] = useTransition();
   const qtyOf = (id: string) => reservation?.sets.find((s) => s.set_id === id)?.qty ?? 0;
   const slots = reservation && !TIME_SLOTS.includes(reservation.time) ? [reservation.time, ...TIME_SLOTS] : TIME_SLOTS;
   const visibleSets = sets.filter((s) => s.active || qtyOf(s.id) > 0);
 
+  useEffect(() => {
+    if (state?.ok) {
+      toast.success(reservation ? "Zapisano zmiany" : "Dodano rezerwację");
+      onDone();
+    }
+  }, [state, reservation, onDone]);
+
   return (
-    <form action={action} className="space-y-6">
-      <section className="card grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor="guest_name">Imię i nazwisko</label>
-          <input id="guest_name" name="guest_name" required defaultValue={reservation?.guest_name} className="input" />
+    <form action={action} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Imię i nazwisko" className="col-span-2">
+            <Input name="guest_name" required defaultValue={reservation?.guest_name} autoComplete="off" />
+          </Field>
+          <Field label="Liczba osób">
+            <Input name="party_size" type="number" min={1} required inputMode="numeric" defaultValue={reservation?.party_size ?? 2} />
+          </Field>
+          <Field label="Godzina">
+            <NativeSelect name="time" required defaultValue={reservation?.time ?? "20:00"}>
+              {slots.map((t) => <option key={t}>{t}</option>)}
+            </NativeSelect>
+          </Field>
+          <Field label="Telefon">
+            <Input name="phone" type="tel" required inputMode="tel" defaultValue={reservation?.phone} />
+          </Field>
+          <Field label="E-mail (opcjonalnie)">
+            <Input name="email" type="email" defaultValue={reservation?.email ?? ""} />
+          </Field>
+          <Field label="Status" className="col-span-2">
+            <NativeSelect name="status" defaultValue={reservation?.status ?? "pending"}>
+              <option value="pending">Oczekująca</option>
+              <option value="confirmed">Potwierdzona</option>
+              <option value="cancelled">Anulowana</option>
+            </NativeSelect>
+          </Field>
         </div>
-        <div>
-          <label className="label" htmlFor="party_size">Liczba osób</label>
-          <input id="party_size" name="party_size" type="number" min={1} required inputMode="numeric" defaultValue={reservation?.party_size ?? 2} className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="time">Godzina</label>
-          <select id="time" name="time" required defaultValue={reservation?.time ?? "20:00"} className="input">
-            {slots.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="phone">Telefon</label>
-          <input id="phone" name="phone" type="tel" required inputMode="tel" defaultValue={reservation?.phone} className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="email">E-mail <span className="text-stone-400">(opcjonalnie)</span></label>
-          <input id="email" name="email" type="email" defaultValue={reservation?.email ?? ""} className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="status">Status</label>
-          <select id="status" name="status" defaultValue={reservation?.status ?? "pending"} className="input">
-            <option value="pending">Oczekująca</option>
-            <option value="confirmed">Potwierdzona</option>
-            <option value="cancelled">Anulowana</option>
-          </select>
-        </div>
-      </section>
 
-      <section className="card space-y-3">
-        <h2 className="font-medium">Zestawy</h2>
-        {visibleSets.length === 0 && (
-          <p className="text-sm text-stone-500">Brak zestawów – dodaj je w zakładce <Link href="/sets" className="underline">Zestawy</Link>.</p>
-        )}
-        <div className="grid gap-2 sm:grid-cols-2">
-          {visibleSets.map((s) => (
-            <label key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 px-3 py-2">
-              <span>{s.name} <span className="text-sm text-stone-500">· {pln(s.price)}{!s.active && " · nieaktywny"}</span></span>
-              <input name={`set_${s.id}`} type="number" min={0} inputMode="numeric" defaultValue={qtyOf(s.id)} className="input !w-20 text-center" aria-label={`Ilość: ${s.name}`} />
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="card space-y-3">
-        <label className="flex items-center gap-2 font-medium">
-          <input type="checkbox" name="deposit" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} className="size-5" />
-          Zadatek wpłacony
-        </label>
-        {deposit && (
-          <div className="max-w-xs">
-            <label className="label" htmlFor="deposit_amount">Kwota zadatku (zł)</label>
-            <input id="deposit_amount" name="deposit_amount" inputMode="decimal" required defaultValue={reservation?.deposit_amount ?? ""} className="input" />
+        <Section title="Zestawy">
+          {visibleSets.length === 0 && <p className="text-sm text-muted-foreground">Brak zestawów – dodaj je w zakładce Zestawy.</p>}
+          <div className="space-y-2">
+            {visibleSets.map((s) => (
+              <div key={s.id} className="flex items-center justify-between gap-3">
+                <Label htmlFor={`set_${s.id}`} className="font-normal">
+                  {s.name} <span className="text-muted-foreground">· {pln(s.price)}{!s.active && " · ukryty"}</span>
+                </Label>
+                <Input id={`set_${s.id}`} name={`set_${s.id}`} type="number" min={0} inputMode="numeric" defaultValue={qtyOf(s.id)} className="w-20 text-center" />
+              </div>
+            ))}
           </div>
-        )}
-      </section>
+        </Section>
 
-      <section className="card space-y-3">
-        <h2 className="font-medium">Stoły <span className="text-sm font-normal text-stone-500">(opcjonalnie – można też przypisać z mapy)</span></h2>
-        <div className="flex flex-wrap gap-2">
-          {tables.map((t) => {
-            const other = takenBy[t.id];
-            const off = !!other || t.blocked;
+        <Section title="Zadatek">
+          <input type="hidden" name="deposit" value={deposit ? "on" : ""} />
+          <div className="flex items-center gap-2">
+            <Checkbox id="deposit" checked={deposit} onCheckedChange={(v) => setDeposit(v === true)} />
+            <Label htmlFor="deposit" className="font-normal">Zadatek wpłacony</Label>
+          </div>
+          {deposit && (
+            <Field label="Kwota (zł)" className="max-w-40">
+              <Input name="deposit_amount" inputMode="decimal" required defaultValue={reservation?.deposit_amount ?? ""} />
+            </Field>
+          )}
+        </Section>
+
+        <Section title="Stoły" hint="Można też przypisać z mapy.">
+          {rooms.map((room) => {
+            const list = tables.filter((t) => t.room_id === room.id);
+            if (list.length === 0) return null;
             return (
-              <label key={t.id} title={other ? `Zajęty: ${other}` : t.blocked ? "Zablokowany" : ""}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${off ? "bg-stone-100 text-stone-400" : "border-stone-300"}`}>
-                <input type="checkbox" name="tables" value={t.id} disabled={off} defaultChecked={reservation?.table_ids.includes(t.id)} />
-                Stół {t.label} <span className="text-stone-400">({t.seats} os.)</span>
-              </label>
+              <div key={room.id} className="space-y-1.5">
+                {rooms.length > 1 && <div className="text-xs text-muted-foreground">{room.name}</div>}
+                <div className="flex flex-wrap gap-2">
+                  {list.map((t) => {
+                    const other = takenBy[t.id];
+                    const off = !!other || t.blocked;
+                    return (
+                      <label key={t.id} title={other ? `Zajęty: ${other}` : t.blocked ? "Zablokowany" : ""}
+                        className="flex cursor-pointer items-center rounded-md border px-3 py-1.5 text-sm transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
+                        <input type="checkbox" name="tables" value={t.id} disabled={off} defaultChecked={reservation?.table_ids.includes(t.id)} className="sr-only" />
+                        {t.label}<span className="ml-1 opacity-60">·{t.seats}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
-        </div>
-      </section>
+        </Section>
 
-      <section className="card">
-        <label className="label" htmlFor="notes">Notatka</label>
-        <textarea id="notes" name="notes" rows={3} defaultValue={reservation?.notes ?? ""} className="input" />
-      </section>
+        <Field label="Notatka">
+          <Textarea name="notes" rows={3} defaultValue={reservation?.notes ?? ""} />
+        </Field>
 
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+        {state?.error && <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
+      </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button className="btn" disabled={pending}>{pending ? "Zapisywanie…" : "Zapisz"}</button>
-        <Link href="/" className="btn-ghost">Anuluj</Link>
+      <div className="flex items-center gap-2 border-t p-4">
+        <Button disabled={pending}>{pending ? "Zapisywanie…" : "Zapisz"}</Button>
+        <Button type="button" variant="outline" onClick={onDone}>Anuluj</Button>
         {reservation && (
-          <button
-            type="submit"
-            formAction={async () => {
-              if (confirm("Usunąć tę rezerwację na stałe?")) await deleteReservation(reservation.id);
-            }}
-            formNoValidate
-            className="ml-auto text-sm text-red-600 hover:underline"
-          >
-            Usuń rezerwację
-          </button>
+          <Button type="button" variant="ghost" disabled={deleting} className="ml-auto text-destructive hover:text-destructive"
+            onClick={() => {
+              if (!confirm("Usunąć tę rezerwację na stałe?")) return;
+              startDelete(async () => {
+                await deleteReservation(reservation.id);
+                toast.success("Usunięto rezerwację");
+                onDone();
+              });
+            }}>
+            Usuń
+          </Button>
         )}
       </div>
     </form>
+  );
+}
+
+function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={`space-y-1.5 ${className ?? ""}`}>
+      <Label>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 border-t pt-4">
+      <h3 className="text-sm font-medium">{title} {hint && <span className="font-normal text-muted-foreground">· {hint}</span>}</h3>
+      {children}
+    </section>
   );
 }

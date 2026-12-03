@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import type { TableRow } from "@/lib/types";
+import type { Room, TableRow } from "@/lib/types";
 
-export type FormState = { error?: string } | undefined;
+export type FormState = { error?: string; ok?: boolean } | undefined;
 
 /* ---------- auth ---------- */
 
@@ -86,7 +86,7 @@ export async function saveReservation(id: string | null, _: FormState, fd: FormD
   if (error) return { error: error.message };
 
   revalidatePath("/", "layout");
-  redirect("/");
+  return { ok: true };
 }
 
 export async function setStatus(id: string, status: "pending" | "confirmed" | "cancelled") {
@@ -101,70 +101,92 @@ export async function deleteReservation(id: string) {
   const { error } = await sb.from("reservations").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-  redirect("/");
 }
 
 /* ---------- mapa ---------- */
 
-export async function assignTable(reservationId: string, tableId: string): Promise<FormState> {
+export async function assignTables(reservationId: string, tableIds: string[]): Promise<FormState> {
   const sb = await createClient();
-  const { data: taken } = await sb
-    .from("reservations")
-    .select("id")
-    .neq("status", "cancelled")
-    .contains("table_ids", [tableId]);
+  const { data: taken } = await sb.from("reservations").select("id").neq("status", "cancelled").overlaps("table_ids", tableIds);
   if ((taken ?? []).some((r) => r.id !== reservationId)) return { error: "Ten stół jest już zajęty." };
 
   const { data: r } = await sb.from("reservations").select("table_ids").eq("id", reservationId).single();
-  const ids = Array.from(new Set([...(r?.table_ids ?? []), tableId]));
+  const ids = Array.from(new Set([...(r?.table_ids ?? []), ...tableIds]));
   const { error } = await sb.from("reservations").update({ table_ids: ids }).eq("id", reservationId);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
 }
 
-export async function unassignTable(reservationId: string, tableId: string): Promise<FormState> {
+/** Zwalnia stoły rezerwacji: podane albo wszystkie. */
+export async function unassignTables(reservationId: string, tableIds?: string[]): Promise<FormState> {
   const sb = await createClient();
   const { data: r } = await sb.from("reservations").select("table_ids").eq("id", reservationId).single();
-  const ids = (r?.table_ids ?? []).filter((t: string) => t !== tableId);
+  const ids = tableIds ? (r?.table_ids ?? []).filter((t: string) => !tableIds.includes(t)) : [];
   const { error } = await sb.from("reservations").update({ table_ids: ids }).eq("id", reservationId);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
 }
 
-/** Zapis całego układu sali: upsert stołów z edytora + usunięcie tych, których już nie ma. */
-export async function saveLayout(tables: TableRow[]): Promise<FormState> {
+/** Zapis całego układu: sale + elementy. Usunięte elementy znikają też z rezerwacji. */
+export async function saveLayout(rooms: Room[], items: TableRow[]): Promise<FormState> {
+  if (rooms.length === 0) return { error: "Musi istnieć co najmniej jedna sala." };
+  const roomIds = new Set(rooms.map((r) => r.id));
+  if (items.some((i) => !roomIds.has(i.room_id))) return { error: "Element przypisany do nieistniejącej sali." };
+
   const sb = await createClient();
-  const clean = tables.map((t) => ({
+  const cleanRooms = rooms.map((r, i) => ({
+    id: r.id,
+    name: String(r.name).trim() || `Sala ${i + 1}`,
+    sort: i,
+    w: Math.max(400, Math.round(r.w)),
+    h: Math.max(300, Math.round(r.h)),
+  }));
+  const cleanItems = items.map((t) => ({
     id: t.id,
-    label: String(t.label).trim() || "?",
-    seats: Math.max(1, Math.round(t.seats)),
+    room_id: t.room_id,
+    kind: t.kind === "decor" ? "decor" : "table",
+    label: String(t.label).trim() || (t.kind === "decor" ? "" : "?"),
+    seats: t.kind === "decor" ? 0 : Math.max(1, Math.round(t.seats)),
     x: Math.round(t.x),
     y: Math.round(t.y),
-    w: Math.max(30, Math.round(t.w)),
-    h: Math.max(30, Math.round(t.h)),
+    w: Math.max(20, Math.round(t.w)),
+    h: Math.max(20, Math.round(t.h)),
     shape: t.shape === "round" ? "round" : "rect",
-    blocked: !!t.blocked,
+    blocked: t.kind === "table" && !!t.blocked,
   }));
 
-  const { data: existing, error: e0 } = await sb.from("tables").select("id");
-  if (e0) return { error: e0.message };
-  const keep = new Set(clean.map((t) => t.id));
-  const removed = (existing ?? []).map((t) => t.id).filter((id) => !keep.has(id));
+  const [{ data: exRooms, error: e1 }, { data: exItems, error: e2 }] = await Promise.all([
+    sb.from("rooms").select("id"),
+    sb.from("tables").select("id"),
+  ]);
+  if (e1 || e2) return { error: (e1 ?? e2)!.message };
 
-  if (clean.length) {
-    const { error } = await sb.from("tables").upsert(clean);
-    if (error) return { error: error.message };
+  const keepItems = new Set(cleanItems.map((t) => t.id));
+  const removedItems = (exItems ?? []).map((t) => t.id).filter((id) => !keepItems.has(id));
+  const removedRooms = (exRooms ?? []).map((r) => r.id).filter((id) => !roomIds.has(id));
+
+  const up1 = await sb.from("rooms").upsert(cleanRooms);
+  if (up1.error) return { error: up1.error.message };
+  if (cleanItems.length) {
+    const up2 = await sb.from("tables").upsert(cleanItems);
+    if (up2.error) return { error: up2.error.message };
   }
-  if (removed.length) {
-    const { error } = await sb.from("tables").delete().in("id", removed);
-    if (error) return { error: error.message };
-    // wyczyść przypisania do usuniętych stołów
-    const { data: rs } = await sb.from("reservations").select("id, table_ids").overlaps("table_ids", removed);
+  if (removedItems.length) {
+    const del = await sb.from("tables").delete().in("id", removedItems);
+    if (del.error) return { error: del.error.message };
+  }
+  if (removedRooms.length) {
+    const del = await sb.from("rooms").delete().in("id", removedRooms);
+    if (del.error) return { error: del.error.message };
+  }
+  if (removedItems.length) {
+    const { data: rs } = await sb.from("reservations").select("id, table_ids").overlaps("table_ids", removedItems);
     for (const r of rs ?? []) {
-      await sb.from("reservations").update({ table_ids: r.table_ids.filter((t: string) => !removed.includes(t)) }).eq("id", r.id);
+      await sb.from("reservations").update({ table_ids: r.table_ids.filter((t: string) => !removedItems.includes(t)) }).eq("id", r.id);
     }
   }
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /* ---------- zestawy ---------- */
@@ -178,6 +200,7 @@ export async function saveSet(id: string | null, _: FormState, fd: FormData): Pr
   const { error } = id ? await sb.from("menu_sets").update({ name, price }).eq("id", id) : await sb.from("menu_sets").insert({ name, price });
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function toggleSet(id: string, active: boolean) {

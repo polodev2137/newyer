@@ -1,34 +1,28 @@
-import Link from "next/link";
+import { LogOutIcon } from "lucide-react";
 import AutoRefresh from "@/components/AutoRefresh";
+import { BottomNav, TopNav } from "@/components/Nav";
+import ThemeToggle from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/actions";
 import { EVENT_NAME } from "@/lib/config";
 
-const links = [
-  { href: "/", label: "Rezerwacje" },
-  { href: "/map", label: "Mapa sali" },
-  { href: "/summary", label: "Podsumowanie" },
-  { href: "/sets", label: "Zestawy" },
-];
-
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
-          <span className="font-semibold">🥂 {EVENT_NAME}</span>
-          <nav className="flex flex-1 flex-wrap gap-1 text-sm">
-            {links.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 hover:bg-stone-100">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <form action={logout}>
-            <button className="text-sm text-stone-500 hover:text-stone-900">Wyloguj</button>
-          </form>
+    <div className="min-h-screen pb-20 md:pb-0">
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+          <span className="text-sm font-semibold tracking-tight">▲ {EVENT_NAME}</span>
+          <TopNav />
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+            <form action={logout}>
+              <Button variant="ghost" size="icon" aria-label="Wyloguj"><LogOutIcon className="size-4" /></Button>
+            </form>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <BottomNav />
       <AutoRefresh />
     </div>
   );

@@ -2,8 +2,13 @@ export type Status = "pending" | "confirmed" | "cancelled";
 
 export type MenuSet = { id: string; name: string; price: number; active: boolean };
 
+export type Room = { id: string; name: string; sort: number; w: number; h: number };
+
+/** Element sali: stolik (rezerwowalny) albo dekoracja (bar, scena, ściana…). */
 export type TableRow = {
   id: string;
+  room_id: string;
+  kind: "table" | "decor";
   label: string;
   seats: number;
   x: number;

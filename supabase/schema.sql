@@ -8,8 +8,18 @@ create table if not exists menu_sets (
   created_at timestamptz not null default now()
 );
 
+create table if not exists rooms (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  sort int not null default 0,
+  w int not null default 1400,
+  h int not null default 900
+);
+
 create table if not exists tables (
   id uuid primary key default gen_random_uuid(),
+  room_id uuid not null references rooms(id) on delete cascade,
+  kind text not null default 'table' check (kind in ('table','decor')),
   label text not null,
   seats int not null default 4,
   x int not null default 50,
@@ -39,13 +49,16 @@ create table if not exists reservations (
 
 -- Dostęp tylko dla zalogowanych użytkowników
 alter table menu_sets enable row level security;
+alter table rooms enable row level security;
 alter table tables enable row level security;
 alter table reservations enable row level security;
 
 drop policy if exists "staff all" on menu_sets;
+drop policy if exists "staff all" on rooms;
 drop policy if exists "staff all" on tables;
 drop policy if exists "staff all" on reservations;
 create policy "staff all" on menu_sets for all to authenticated using (true) with check (true);
+create policy "staff all" on rooms for all to authenticated using (true) with check (true);
 create policy "staff all" on tables for all to authenticated using (true) with check (true);
 create policy "staff all" on reservations for all to authenticated using (true) with check (true);
 
@@ -55,10 +68,11 @@ insert into menu_sets (name, price) values
   ('Zestaw Premium', 480),
   ('Zestaw Dziecięcy', 150);
 
-insert into tables (label, seats, x, y, w, h, shape) values
-  ('1', 4, 60, 60, 90, 90, 'rect'),
-  ('2', 4, 200, 60, 90, 90, 'rect'),
-  ('3', 6, 340, 60, 140, 90, 'rect'),
-  ('4', 2, 60, 200, 70, 70, 'round'),
-  ('5', 8, 200, 200, 200, 90, 'rect'),
-  ('6', 4, 460, 200, 90, 90, 'round');
+insert into rooms (name) values ('Sala główna');
+
+insert into tables (room_id, label, seats, x, y, w, h)
+select r.id, v.label, v.seats, v.x, v.y, v.w, v.h
+from rooms r, (values
+  ('1', 2, 40, 40, 80, 80), ('2', 2, 140, 40, 80, 80),
+  ('3', 4, 40, 160, 160, 80), ('4', 4, 240, 160, 160, 80)
+) as v(label, seats, x, y, w, h);
