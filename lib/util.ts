@@ -7,9 +7,9 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export const STATUS_STYLE: Record<Status, string> = {
-  pending: "bg-amber-100 text-amber-800",
-  confirmed: "bg-emerald-100 text-emerald-800",
-  cancelled: "bg-zinc-200 text-zinc-600",
+  pending: "bg-primary/20 text-warning",
+  confirmed: "bg-success/15 text-success",
+  cancelled: "bg-muted text-muted-foreground",
 };
 
 export const pln = (n: number) =>

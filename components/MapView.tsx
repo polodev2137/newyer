@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { assignTables, unassignTables } from "@/lib/actions";
+import { chairsFor } from "@/lib/chairs";
 import { computeGroups } from "@/lib/layout";
 import { tableStates } from "@/lib/util";
 import { cn } from "@/lib/utils";
@@ -17,13 +18,15 @@ import type { Reservation, Room, TableRow } from "@/lib/types";
 
 type Kind = "free" | "pending" | "taken" | "blocked";
 
-const FILL: Record<Kind, string> = {
-  free: "fill-emerald-500/15 stroke-emerald-600 dark:stroke-emerald-400",
-  pending: "fill-amber-500/20 stroke-amber-600 dark:stroke-amber-400",
-  taken: "fill-red-500/20 stroke-red-600 dark:stroke-red-400",
-  blocked: "fill-muted stroke-muted-foreground",
+/** wolny = neutralny, oczekująca = bursztyn (kolor główny), potwierdzona = zielony */
+const ACCENT: Record<Kind, string> = {
+  free: "fill-muted-foreground/30",
+  pending: "fill-primary",
+  taken: "fill-success",
+  blocked: "fill-muted-foreground/20",
 };
-const DOT: Record<Kind, string> = { free: "bg-emerald-500", pending: "bg-amber-500", taken: "bg-red-500", blocked: "bg-zinc-400" };
+const DOT: Record<Kind, string> = { free: "bg-muted-foreground/40", pending: "bg-primary", taken: "bg-success", blocked: "bg-muted-foreground/25" };
+const STATUS_TEXT: Record<Kind, string> = { free: "fill-muted-foreground", pending: "fill-warning", taken: "fill-success", blocked: "fill-muted-foreground" };
 const LEGEND: [Kind, string][] = [["free", "Wolny"], ["pending", "Oczekująca"], ["taken", "Potwierdzona"], ["blocked", "Zablokowany"]];
 
 export default function MapView({ rooms, items, reservations }: { rooms: Room[]; items: TableRow[]; reservations: Reservation[] }) {
@@ -36,13 +39,16 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
   const states = useMemo(() => tableStates(tables, reservations), [tables, reservations]);
   const groups = useMemo(() => computeGroups(items), [items]);
   const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
-  const roomItems = items.filter((i) => i.room_id === room?.id);
+  const roomItems = useMemo(() => items.filter((i) => i.room_id === room?.id), [items, room]);
   const sel = tables.find((t) => t.id === selected) ?? null;
   const group = sel ? groups.get(sel.id) : undefined;
   const groupTables = group ? tables.filter((t) => group.ids.includes(t.id)) : sel ? [sel] : [];
   const groupFree = groupTables.every((t) => !t.blocked && !states.has(t.id));
   const joined = groupTables.length > 1;
   const groupSeats = group && joined ? group.seats : (sel?.seats ?? 0);
+
+  const kindOf = (t: TableRow): Kind => (t.blocked ? "blocked" : (states.get(t.id)?.kind ?? "free"));
+  const unassigned = reservations.filter((r) => r.status !== "cancelled" && r.table_ids.length === 0);
 
   const joinedGroups = useMemo(() => {
     const seen = new Map<string, NonNullable<ReturnType<typeof groups.get>>>();
@@ -53,9 +59,6 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
     return [...seen.values()];
   }, [roomItems, groups]);
   const singles = roomItems.filter((i) => i.kind === "table" && (groups.get(i.id)?.ids.length ?? 1) < 2);
-
-  const kindOf = (t: TableRow): Kind => (t.blocked ? "blocked" : (states.get(t.id)?.kind ?? "free"));
-  const unassigned = reservations.filter((r) => r.status !== "cancelled" && r.table_ids.length === 0);
 
   const statsFor = (rid: string) => {
     const ts = tables.filter((t) => t.room_id === rid && !t.blocked);
@@ -69,14 +72,23 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
         if (!seen.has(g.id)) { seen.add(g.id); freeSeats += g.seats; }
       } else freeSeats += t.seats;
     }
-    const seats = ts.reduce((n, t) => n + t.seats, 0);
-    return { free: free.length, total: ts.length, freeSeats, seats, freeList: free };
+    const seatsOf = (k: "taken" | "pending") => ts.filter((t) => states.get(t.id)?.kind === k).reduce((n, t) => n + t.seats, 0);
+    return {
+      free: free.length,
+      pending: ts.filter((t) => states.get(t.id)?.kind === "pending").length,
+      taken: ts.filter((t) => states.get(t.id)?.kind === "taken").length,
+      total: ts.length,
+      freeSeats,
+      seats: ts.reduce((n, t) => n + t.seats, 0),
+      takenSeats: seatsOf("taken"),
+      pendingSeats: seatsOf("pending"),
+    };
   };
   const st = room ? statsFor(room.id) : null;
 
-  // przytnij widok do obszaru z elementami, żeby mapa wypełniała ekran
+  // przytnij widok do obszaru z elementami (z miejscem na krzesła), żeby mapa wypełniała ekran
   const vb = useMemo(() => {
-    const PAD = 40;
+    const PAD = 50;
     if (!roomItems.length) return { x: 0, y: 0, w: 640, h: 360 };
     const x0 = Math.max(0, Math.min(...roomItems.map((i) => i.x)) - PAD);
     const y0 = Math.max(0, Math.min(...roomItems.map((i) => i.y)) - PAD);
@@ -95,17 +107,23 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
 
   if (!room || !st) return <Card className="p-8 text-center text-sm text-muted-foreground">Brak sal. Dodaj salę w edytorze.</Card>;
   const state = sel ? states.get(sel.id) : undefined;
+  const occ = st.seats ? Math.round(((st.takenSeats + st.pendingSeats) / st.seats) * 100) : 0;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1 overflow-x-auto">
+          <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border bg-card p-1">
             {rooms.map((r) => (
               <button key={r.id} onClick={() => { setRoomId(r.id); setSelected(null); }}
-                className={cn("shrink-0 rounded-md px-3 py-1 text-sm transition-colors", r.id === room.id ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}>
-                {r.name} <span className="ml-1 text-xs text-muted-foreground">{statsFor(r.id).freeSeats}</span>
+                className={cn("shrink-0 rounded-full px-3.5 py-1 text-sm transition-colors", r.id === room.id ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                {r.name}
               </button>
+            ))}
+          </div>
+          <div className="hidden items-center gap-3 rounded-full border bg-card px-3.5 py-1.5 text-xs text-muted-foreground md:flex">
+            {LEGEND.map(([k, label]) => (
+              <span key={k} className="flex items-center gap-1.5"><span className={cn("size-2 rounded-full", DOT[k])} />{label}</span>
             ))}
           </div>
           <div className="ml-auto flex gap-2">
@@ -114,23 +132,12 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {LEGEND.map(([k, label]) => (
-            <span key={k} className="flex items-center gap-1.5"><span className={cn("size-2.5 rounded-full", DOT[k])} />{label}</span>
-          ))}
-        </div>
-
         <Card className="overflow-x-auto p-2">
-          <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="w-full min-w-[560px] select-none rounded-md bg-muted/30" onClick={(e) => e.target === e.currentTarget && setSelected(null)}>
-            {roomItems.filter((i) => i.kind === "decor").map((it) => (
-              <g key={it.id} pointerEvents="none">
-                <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={3} className="fill-muted stroke-muted-foreground/40 stroke-[2]" strokeDasharray="6 4" />
-                {it.label && <text x={it.x + it.w / 2} y={it.y + it.h / 2} textAnchor="middle" dominantBaseline="middle" fontSize={14} className="fill-muted-foreground">{it.label}</text>}
-              </g>
-            ))}
+          <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="w-full min-w-[560px] select-none rounded-lg bg-muted/40" onClick={(e) => e.target === e.currentTarget && setSelected(null)}>
+            {roomItems.filter((i) => i.kind === "decor").map((it) => <Decor key={it.id} it={it} />)}
             {singles.map((it) => (
               <g key={it.id} onClick={() => setSelected(it.id)} className="cursor-pointer">
-                <TableShape it={it} kind={kindOf(it)} reservation={states.get(it.id)?.reservation} selected={sel?.id === it.id} />
+                <TableGlyph it={it} kind={kindOf(it)} reservation={states.get(it.id)?.reservation} selected={sel?.id === it.id} others={roomItems.filter((o) => o.id !== it.id)} />
               </g>
             ))}
             {joinedGroups.map((g) => {
@@ -142,7 +149,7 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
               const open = !!sel && g.ids.includes(sel.id);
               return (
                 <g key={g.id} className="tg cursor-pointer" data-open={open}>
-                  <rect x={x0 - 14} y={y0 - 14} width={x1 - x0 + 28} height={y1 - y0 + 28} fill="transparent" />
+                  <rect x={x0 - 18} y={y0 - 30} width={x1 - x0 + 36} height={y1 - y0 + 60} fill="transparent" />
                   {parts.map((p) => {
                     const dx = p.x + p.w / 2 - cx, dy = p.y + p.h / 2 - cy;
                     const horiz = Math.abs(dx) / (x1 - x0) >= Math.abs(dy) / (y1 - y0);
@@ -151,9 +158,9 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
                     const ty = horiz ? 0 : Math.sign(Math.round(dy)) * SPREAD;
                     return (
                       <g key={p.id} className="tm" style={{ ["--tx" as string]: `${tx}px`, ["--ty" as string]: `${ty}px` }} onClick={() => setSelected(p.id)}>
-                        <TableShape it={p} kind={kindOf(p)} selected={sel?.id === p.id} hideLabel />
-                        <text className="tm-label fill-foreground font-semibold" x={p.x + p.w / 2} y={p.y + p.h / 2 - 6} textAnchor="middle" dominantBaseline="middle" fontSize={18} pointerEvents="none">{p.label}</text>
-                        <text className="tm-label fill-muted-foreground" x={p.x + p.w / 2} y={p.y + p.h / 2 + 14} textAnchor="middle" dominantBaseline="middle" fontSize={12} pointerEvents="none">{p.seats} os.</text>
+                        <TableGlyph it={p} kind={kindOf(p)} selected={sel?.id === p.id} hideText others={roomItems.filter((o) => o.id !== p.id)} />
+                        <text className="tm-label fill-foreground font-semibold" x={p.x + 12} y={p.y + 24} fontSize={17} pointerEvents="none">{p.label}</text>
+                        <text className="tm-label fill-muted-foreground" x={p.x + 12} y={p.y + 42} fontSize={12} pointerEvents="none">{p.seats} os.</text>
                       </g>
                     );
                   })}
@@ -169,10 +176,21 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
           </svg>
         </Card>
 
-        <p className="text-sm text-muted-foreground">
-          Wolne stoliki: <b className="text-foreground">{st.free}</b> z {st.total} · wolne miejsca: <b className="text-foreground">{st.freeSeats}</b> z {st.seats}
-          {st.free > 0 && <> · {st.freeList.map((t) => `${t.label} (${t.seats})`).join(", ")}</>}
-        </p>
+        <Card className="flex-row flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm">
+          <span className="font-medium">Stoliki</span>
+          <Count dot={DOT.free} label="Wolne" n={st.free} />
+          <Count dot={DOT.pending} label="Oczekujące" n={st.pending} />
+          <Count dot={DOT.taken} label="Potwierdzone" n={st.taken} />
+          <div className="ml-auto flex min-w-48 flex-1 items-center gap-3 sm:max-w-sm">
+            <span className="text-muted-foreground">Zapełnienie</span>
+            <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-muted">
+              <div className="bg-success" style={{ width: `${st.seats ? (st.takenSeats / st.seats) * 100 : 0}%` }} />
+              <div className="bg-primary" style={{ width: `${st.seats ? (st.pendingSeats / st.seats) * 100 : 0}%` }} />
+            </div>
+            <span className="w-10 text-right font-semibold tabular-nums">{occ}%</span>
+          </div>
+          <div className="basis-full text-xs text-muted-foreground">Wolne miejsca: <b className="text-foreground">{st.freeSeats}</b> z {st.seats}</div>
+        </Card>
       </div>
 
       <aside className="space-y-3">
@@ -181,11 +199,12 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
         {sel && (
           <Card className="gap-3 p-4">
             <div>
+              <div className="text-xs uppercase tracking-wide text-muted-foreground">{room.name}</div>
               <h2 className="font-medium">
                 {joined && group ? `Połączony stół: ${group.name}` : `Stolik ${sel.label}`}
                 <span className="font-normal text-muted-foreground"> · {groupSeats} os.</span>
-                {joined && group && <span className="block text-xs font-normal text-muted-foreground">Składowe: {group.labels.join(" + ")}</span>}
               </h2>
+              {joined && group && <div className="text-xs text-muted-foreground">Składowe: {group.labels.join(" + ")}</div>}
             </div>
 
             {sel.blocked && <p className="text-sm text-muted-foreground">Stolik zablokowany. Odblokuj go w edytorze sali.</p>}
@@ -243,16 +262,56 @@ export default function MapView({ rooms, items, reservations }: { rooms: Room[];
   );
 }
 
-function TableShape({ it, kind, reservation, selected, hideLabel }: { it: TableRow; kind: Kind; reservation?: Reservation; selected: boolean; hideLabel?: boolean }) {
+function Count({ dot, label, n }: { dot: string; label: string; n: number }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn("size-2 rounded-full", dot)} />
+      <span className="text-muted-foreground">{label}</span>
+      <b className="tabular-nums">{n}</b>
+    </span>
+  );
+}
+
+function Decor({ it }: { it: TableRow }) {
+  const wall = it.label === "";
+  return (
+    <g pointerEvents="none">
+      <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={wall ? 2 : 8} className={wall ? "fill-muted-foreground/35" : "fill-card stroke-border stroke-[1.5]"} />
+      {it.label && (
+        <text x={it.x + it.w / 2} y={it.y + it.h / 2} textAnchor="middle" dominantBaseline="middle" fontSize={it.h < 40 ? 11 : 13} letterSpacing={1.5} className="fill-muted-foreground font-medium uppercase">
+          {it.label}
+        </text>
+      )}
+    </g>
+  );
+}
+
+/** Stół jako karta z paskiem statusu i krzesłami po zewnętrznych bokach. */
+function TableGlyph({ it, kind, reservation, selected, hideText, others }: { it: TableRow; kind: Kind; reservation?: Reservation; selected: boolean; hideText?: boolean; others: TableRow[] }) {
+  const chairs = chairsFor(it, others);
+  const small = it.w < 100;
   return (
     <>
-      <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={6} className={cn(FILL[kind], "stroke-[2]", selected && "stroke-foreground stroke-[3]")} />
-      {!hideLabel && (
+      {chairs.map((c, i) => <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} rx={4.5} className={ACCENT[kind]} />)}
+      <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={8} className={cn("fill-card stroke-border stroke-[1.5]", kind === "blocked" && "fill-muted", selected && "stroke-foreground stroke-[3]")} />
+      <rect x={it.x + 1} y={it.y + 9} width={4} height={it.h - 18} rx={2} className={ACCENT[kind]} />
+      {!hideText && (
         <>
-          <text x={it.x + it.w / 2} y={it.y + it.h / 2 + (reservation ? -9 : -6)} textAnchor="middle" dominantBaseline="middle" fontSize={20} className="fill-foreground font-semibold" pointerEvents="none">{it.label}</text>
-          <text x={it.x + it.w / 2} y={it.y + it.h / 2 + (reservation ? 10 : 14)} textAnchor="middle" dominantBaseline="middle" fontSize={12} className="fill-muted-foreground" pointerEvents="none">
-            {reservation ? reservation.guest_name.slice(0, Math.max(6, Math.floor(it.w / 9))) : `${it.seats} os.`}
+          <text x={it.x + 14} y={it.y + 25} fontSize={17} className="fill-foreground font-semibold" pointerEvents="none">{it.label}</text>
+          <text x={it.x + it.w - 10} y={it.y + 24} textAnchor="end" fontSize={11} className="fill-muted-foreground" pointerEvents="none">{it.seats} os.</text>
+          <text x={it.x + 14} y={it.y + 44} fontSize={11.5} className={cn(STATUS_TEXT[kind], "font-medium")} pointerEvents="none">
+            {kind === "free" ? "Wolny" : kind === "blocked" ? "Zablokowany" : reservation ? `${kind === "pending" ? "Ocz." : "Potw."} ${reservation.time}` : ""}
           </text>
+          {reservation && (
+            <text x={it.x + 14} y={it.y + (small ? 62 : 64)} fontSize={11.5} className="fill-foreground" pointerEvents="none">
+              {reservation.guest_name.slice(0, Math.max(8, Math.floor((it.w - 24) / 6.2)))}
+            </text>
+          )}
+          {reservation && it.h >= 90 && (
+            <text x={it.x + 14} y={it.y + it.h - 10} fontSize={10.5} className="fill-muted-foreground" pointerEvents="none">
+              {reservation.party_size} os.
+            </text>
+          )}
         </>
       )}
     </>

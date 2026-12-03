@@ -108,7 +108,7 @@ export default function ReservationForm({
               const covered = visibleSets.reduce((n, s) => n + (qtys[s.id] ?? 0) * s.serves, 0);
               const ok = covered === party;
               return (
-                <p className={`text-sm ${covered === 0 ? "text-muted-foreground" : ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                <p className={`text-sm ${covered === 0 ? "text-muted-foreground" : ok ? "text-success" : "text-warning"}`}>
                   {covered === 0 ? "Nie wybrano zestawów." : ok ? `Zestawy pokrywają wszystkich gości (${party}).` : `Zestawy obejmują ${covered} z ${party} osób${covered > party ? " – za dużo" : " – brakuje " + (party - covered)}.`}
                 </p>
               );

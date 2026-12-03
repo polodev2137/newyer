@@ -155,7 +155,7 @@ export default function ReservationsView({ reservations, sets, tables, rooms }: 
                   <div className="flex items-center gap-1.5">
                     <span className="truncate">{r.sets.map((s) => `${s.qty}× ${setName.get(s.set_id) ?? "?"}`).join(", ") || "—"}</span>
                     {r.status !== "cancelled" && r.sets.length > 0 && coverage(r) !== r.party_size && (
-                      <span title={`Zestawy obejmują ${coverage(r)} z ${r.party_size} osób`} className="shrink-0 text-amber-600 dark:text-amber-400">
+                      <span title={`Zestawy obejmują ${coverage(r)} z ${r.party_size} osób`} className="shrink-0 text-warning">
                         <AlertTriangleIcon className="size-3.5" />
                       </span>
                     )}

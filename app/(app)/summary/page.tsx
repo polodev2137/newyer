@@ -54,8 +54,8 @@ export default async function Summary() {
       </div>
 
       {(mismatched.length > 0 || noSets.length > 0) && (
-        <Card className="gap-1 border-amber-500/40 bg-amber-500/5 px-4 py-3 text-sm">
-          <div className="font-medium text-amber-700 dark:text-amber-400">Do sprawdzenia</div>
+        <Card className="gap-1 border-primary/40 bg-primary/5 px-4 py-3 text-sm">
+          <div className="font-medium text-warning">Do sprawdzenia</div>
           {mismatched.length > 0 && <div>Zestawy nie pokrywają dokładnie gości: {mismatched.map((r) => r.guest_name).join(", ")}.</div>}
           {noSets.length > 0 && <div>Bez wybranych zestawów: {noSets.map((r) => r.guest_name).join(", ")}.</div>}
         </Card>

@@ -12,9 +12,9 @@ import type { Reservation, Room, TableRow } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const TONE = {
-  free: { fill: "#ecfdf5", stroke: "#059669" },
+  free: { fill: "#ffffff", stroke: "#9ca3af" },
   pending: { fill: "#fef3c7", stroke: "#d97706" },
-  taken: { fill: "#fecaca", stroke: "#dc2626" },
+  taken: { fill: "#dcfce7", stroke: "#16a34a" },
   blocked: { fill: "#e5e7eb", stroke: "#6b7280" },
 } as const;
 
@@ -159,7 +159,7 @@ function MapSheet({ room, items, allItems, reservations, printed }: { room: Room
                 </>
               )}
               {first && g && (
-                <text x={Math.min(...g.ids.map((id) => allItems.find((i) => i.id === id)!.x))} y={Math.min(...g.ids.map((id) => allItems.find((i) => i.id === id)!.y)) - 7} fontSize={13} fontWeight={700} fill="#0369a1">
+                <text x={Math.min(...g.ids.map((id) => allItems.find((i) => i.id === id)!.x))} y={Math.min(...g.ids.map((id) => allItems.find((i) => i.id === id)!.y)) - 7} fontSize={13} fontWeight={700} fill="#92400e">
                   {g.name} · {g.seats} os.
                 </text>
               )}

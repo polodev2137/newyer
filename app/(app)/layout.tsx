@@ -11,7 +11,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen pb-20 md:pb-0 print:pb-0">
       <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <span className="text-sm font-semibold tracking-tight">▲ {EVENT_NAME}</span>
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight"><span className="size-2.5 rounded-full bg-primary" />{EVENT_NAME}</span>
           <TopNav />
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />

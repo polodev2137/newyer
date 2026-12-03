@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveLayout } from "@/lib/actions";
+import { chairsFor } from "@/lib/chairs";
 import { PRESETS, type Group, type Preset, clampToRoom, computeGroups, freeSpot, magnet, overlaps, snap } from "@/lib/layout";
 import type { Room, TableRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -275,12 +276,17 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
                 const bad = isSel && conflict;
                 return (
                   <g key={it.id} onPointerDown={(e) => onItemDown(e, it)} className="cursor-move">
-                    <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={it.kind === "decor" ? 3 : 6}
+                    {it.kind === "table" &&
+                      chairsFor(it, roomItems.filter((o) => o.id !== it.id)).map((c, i) => (
+                        <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} rx={4.5} className={cn(it.blocked ? "fill-muted-foreground/15" : "fill-muted-foreground/30")} />
+                      ))}
+                    <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={it.kind === "decor" ? 6 : 8}
                       className={cn(
-                        "stroke-[2]",
-                        it.kind === "decor" ? "fill-muted stroke-muted-foreground/50" : it.blocked ? "fill-muted stroke-muted-foreground" : grouped ? "fill-sky-500/15 stroke-sky-600 dark:stroke-sky-400" : "fill-foreground/5 stroke-foreground/60",
-                        isSel && !bad && "stroke-primary stroke-[3]",
-                        bad && "fill-red-500/20 stroke-red-500",
+                        "stroke-[1.5]",
+                        it.kind === "decor" ? "fill-muted stroke-muted-foreground/40" : it.blocked ? "fill-muted stroke-border" : "fill-card stroke-border",
+                        grouped && "stroke-primary stroke-2",
+                        isSel && !bad && "stroke-foreground stroke-[3]",
+                        bad && "fill-destructive/15 stroke-destructive",
                       )}
                       strokeDasharray={it.kind === "decor" ? "6 4" : undefined} />
                     {it.label !== "" && (
@@ -306,8 +312,8 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
                 const width = Math.max(58, text.length * 7.2 + 20);
                 return (
                   <g key={g.id} pointerEvents="none">
-                    <rect x={x} y={y - 22} width={width} height={20} rx={10} className="fill-sky-600 dark:fill-sky-500" />
-                    <text x={x + width / 2} y={y - 12} textAnchor="middle" dominantBaseline="middle" fontSize={12} className="fill-white font-semibold">{text}</text>
+                    <rect x={x} y={y - 22} width={width} height={20} rx={10} className="fill-primary" />
+                    <text x={x + width / 2} y={y - 12} textAnchor="middle" dominantBaseline="middle" fontSize={12} className="fill-primary-foreground font-semibold">{text}</text>
                   </g>
                 );
               })}
@@ -339,8 +345,8 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
                 </div>
               )}
               {selGroup && selGroup.ids.length > 1 && (
-                <div className="space-y-2 rounded-md border border-sky-500/30 bg-sky-500/10 p-3">
-                  <div className="text-xs font-medium uppercase tracking-wide text-sky-700 dark:text-sky-300">
+                <div className="space-y-2 rounded-md border border-primary/40 bg-primary/10 p-3">
+                  <div className="text-xs font-medium uppercase tracking-wide text-warning">
                     Połączony stół · {selGroup.labels.join(" + ")}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
