@@ -210,9 +210,11 @@ function Kitchen({ reservations, sets, menu, items, onlyConfirmed }: Data & { on
                 <div key={c.key} className="space-y-1.5 text-sm">
                   <div className="flex items-baseline justify-between">
                     <span className="font-medium">{c.plural}</span>
-                    <span className={cn("text-xs tabular-nums", c.picked < c.need ? "text-warning" : "text-success")}>{c.picked} / {c.need}</span>
+                    {c.need > 0
+                      ? <span className={cn("text-xs tabular-nums", c.picked < c.need ? "text-warning" : "text-success")}>{c.picked} / {c.need}</span>
+                      : <span className="text-xs text-muted-foreground">opcjonalnie</span>}
                   </div>
-                  <Bar value={c.picked} max={c.need} tone={c.picked < c.need ? "warn" : "ok"} />
+                  {c.need > 0 && <Bar value={c.picked} max={c.need} tone={c.picked < c.need ? "warn" : "ok"} />}
                   {c.rows.map((x) => <div key={x.id} className="flex justify-between"><span>{x.name}</span><b className="tabular-nums">{x.n}</b></div>)}
                   {c.rows.length === 0 && <div className="text-muted-foreground">brak wyboru</div>}
                 </div>

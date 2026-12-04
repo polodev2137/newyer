@@ -15,6 +15,12 @@ export const setCourses = (s: MenuSet): Course[] => (s.courses?.length ? s.cours
 /** Ile porcji danego dania trzeba wybrać: sharing = 1 półmisek na sztukę zestawu, reszta = 1 na osobę */
 export const needFor = (s: MenuSet, course: Course, qty: number) => (course === "sharing" ? qty : qty * s.serves);
 
+/** W zestawach sharing zupa i deser są opcjonalne: needFor to wtedy tylko limit, nie wymóg */
+export const isOptional = (s: MenuSet, course: Course) => course !== "sharing" && setCourses(s).includes("sharing");
+
+/** Ile porcji trzeba wybrać (0 dla dań opcjonalnych) */
+export const requiredFor = (s: MenuSet, course: Course, qty: number) => (isOptional(s, course) ? 0 : needFor(s, course, qty));
+
 export const pickedTotal = (picks: Record<string, number> | undefined) => Object.values(picks ?? {}).reduce((a, b) => a + b, 0);
 
 /** „Zupa: 3× Żurek, 1× Krem · Deser: 4× Sernik” (tylko to, co wybrano) */
@@ -36,7 +42,7 @@ export function kitchenTotals(reservations: Reservation[], sets: MenuSet[], item
       if (!s) continue;
       for (const c of setCourses(s)) {
         const e = out.get(c) ?? { counts: new Map(), need: 0, picked: 0 };
-        e.need += needFor(s, c, q.qty);
+        e.need += requiredFor(s, c, q.qty);
         for (const [id, n] of Object.entries(q.picks?.[c] ?? {})) {
           if (n <= 0) continue;
           // ta sama nazwa w kilku zestawach = jedna pozycja dla kuchni

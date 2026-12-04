@@ -4,7 +4,7 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
-import { COURSES, itemsFor, needFor, setCourses } from "@/lib/menu";
+import { COURSES, isOptional, itemsFor, needFor, setCourses } from "@/lib/menu";
 import type { Course, MenuItem, MenuSet, SetQty } from "@/lib/types";
 
 type Counts = Record<string, number>;
@@ -21,7 +21,7 @@ export default function SetPicks({ set, qty, menu, sets, initial }: { set: MenuS
   if (qty <= 0) return null;
 
   const nameOf = (m: MenuItem) => m.name + (m.set_id !== set.id ? ` · ${sets.find((x) => x.id === m.set_id)?.name ?? ""}` : "");
-  const set1 = (c: Course, id: string) => setSel((m) => ({ ...m, [c]: { [id]: 1 } }));
+  const set1 = (c: Course, id: string) => setSel((m) => ({ ...m, [c]: id ? { [id]: 1 } : {} }));
   const bump = (c: Course, id: string, d: number) =>
     setSel((m) => {
       const cur = { ...(m[c] ?? {}) };
@@ -36,12 +36,13 @@ export default function SetPicks({ set, qty, menu, sets, initial }: { set: MenuS
   const blocks = setCourses(set).map((c) => {
     const label = COURSES.find((x) => x.key === c)!.label;
     const need = needFor(set, c, qty);
+    const optional = isOptional(set, c);
     const active = itemsFor(set, c, menu).filter((m) => m.active);
     const cur = sel[c] ?? {};
     const opts = itemsFor(set, c, menu).filter((m) => m.active || cur[m.id]);
 
     // jedna pozycja w daniu → wybiera się sama
-    if (active.length <= 1) {
+    if (active.length <= 1 && !optional) {
       const m = active[0];
       if (m) hidden.push(<input key={c} type="hidden" name={`pick_${set.id}|${c}|${m.id}`} value={need} />);
       return (
@@ -54,16 +55,16 @@ export default function SetPicks({ set, qty, menu, sets, initial }: { set: MenuS
 
     const got = Object.values(cur).reduce((a, b) => a + b, 0);
     for (const [id, n] of Object.entries(cur)) if (n > 0) hidden.push(<input key={`${c}|${id}`} type="hidden" name={`pick_${set.id}|${c}|${id}`} value={n} />);
-    missing += Math.max(0, need - got);
+    if (!optional) missing += Math.max(0, need - got);
 
     // jedna porcja do wybrania → lista rozwijana
     if (need === 1) {
       const v = Object.keys(cur).find((id) => cur[id] > 0) ?? "";
       return (
         <div key={c} className="min-w-0">
-          <div className="text-[11px] text-muted-foreground">{label}</div>
-          <NativeSelect value={v} onChange={(e) => set1(c, e.target.value)} className={`h-8 text-sm ${v ? "" : "border-warning/60"}`}>
-            <option value="">— wybierz —</option>
+          <div className="text-[11px] text-muted-foreground">{label}{optional && " · opcjonalnie"}</div>
+          <NativeSelect value={v} onChange={(e) => set1(c, e.target.value)} className={`h-8 text-sm ${v || optional ? "" : "border-warning/60"}`}>
+            <option value="">{optional ? "— bez —" : "— wybierz —"}</option>
             {opts.map((m) => <option key={m.id} value={m.id}>{nameOf(m)}</option>)}
           </NativeSelect>
         </div>
@@ -74,8 +75,10 @@ export default function SetPicks({ set, qty, menu, sets, initial }: { set: MenuS
     return (
       <div key={c} className="col-span-full space-y-1">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-medium">{label}</span>
-          <span className={got > need ? "text-destructive" : got === need ? "text-success" : "text-warning"}>wybrano {got} / {need}</span>
+          <span className="font-medium">{label}{optional && <span className="font-normal text-muted-foreground"> · opcjonalnie</span>}</span>
+          <span className={got > need ? "text-destructive" : got === need ? "text-success" : optional ? "text-muted-foreground" : "text-warning"}>
+            {optional ? `wybrano ${got} (maks. ${need})` : `wybrano ${got} / ${need}`}
+          </span>
         </div>
         <div className="space-y-0.5">
           {opts.map((m) => (

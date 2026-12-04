@@ -1,4 +1,4 @@
-import { needFor, picksText, pickedTotal, setCourses } from "./menu";
+import { picksText, pickedTotal, requiredFor, setCourses } from "./menu";
 import { tablesText } from "./print";
 import type { MenuItem, MenuSet, Reservation, TableRow } from "./types";
 
@@ -21,7 +21,7 @@ export function kitchenRows(reservations: Reservation[], sets: MenuSet[], menu: 
       let missing = 0;
       const lines = r.sets.map((q) => {
         const s = setOf.get(q.set_id);
-        if (s) for (const c of setCourses(s)) missing += Math.max(0, needFor(s, c, q.qty) - pickedTotal(q.picks?.[c]));
+        if (s) for (const c of setCourses(s)) missing += Math.max(0, requiredFor(s, c, q.qty) - pickedTotal(q.picks?.[c]));
         return { qty: q.qty, name: s?.name ?? "?", dishes: picksText(q, menu) };
       });
       return { id: r.id, time: r.time, party: r.party_size, tables: tablesText(r, items), status: r.status, lines, missing };
