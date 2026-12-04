@@ -131,7 +131,13 @@ export default function MapView({ rooms, items, reservations, sets, menu, roomId
     });
   }
 
-  if (!room || !st) return <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">Brak sal. Dodaj salę w edytorze.</div>;
+  if (!room || !st)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+        <p className="text-sm text-muted-foreground">Nie ma jeszcze żadnej sali.</p>
+        <Link href="/map/edit" className={buttonVariants({ size: "sm" })}><PencilRulerIcon /> Dodaj salę</Link>
+      </div>
+    );
   const state = sel ? states.get(sel.id) : undefined;
   const focusRes = reservations.find((r) => r.id === focusReservationId);
   const res = state?.reservation ?? (sel ? undefined : focusRes);

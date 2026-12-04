@@ -22,10 +22,13 @@ type Drag =
 
 export default function LayoutEditor({ initialRooms, initialItems }: { initialRooms: Room[]; initialItems: TableRow[] }) {
   const router = useRouter();
-  const [rooms, setRooms] = useState(initialRooms);
+  // brak sal (np. po usunięciu danych demo): zaczynamy od jednej pustej, do zapisania
+  const [rooms, setRooms] = useState<Room[]>(() =>
+    initialRooms.length ? initialRooms : [{ id: crypto.randomUUID(), name: "Sala 1", sort: 0, w: 1400, h: 900 }],
+  );
   const [items, setItems] = useState(initialItems);
   const [baseline, setBaseline] = useState(() => JSON.stringify([initialRooms, initialItems]));
-  const [roomId, setRoomId] = useState(initialRooms[0]?.id);
+  const [roomId, setRoomId] = useState(() => rooms[0]?.id);
   const [selected, setSelected] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0.8);
   const [pending, start] = useTransition();
@@ -207,7 +210,7 @@ export default function LayoutEditor({ initialRooms, initialItems }: { initialRo
 
   function back() {
     if (dirty && !confirm("Masz niezapisane zmiany. Wyjść bez zapisywania?")) return;
-    router.push("/map");
+    router.push("/");
   }
 
   if (!room) return null;
